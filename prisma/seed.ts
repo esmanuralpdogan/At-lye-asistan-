@@ -1,5 +1,5 @@
 import "dotenv/config";
-import { randomBytes, scryptSync } from "node:crypto";
+import { hashPassword } from "better-auth/crypto";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";
 import {
@@ -12,12 +12,6 @@ import {
   NotificationType,
   UserRole,
 } from "../src/generated/prisma/enums";
-
-function hashPassword(plainPassword: string): string {
-  const salt = randomBytes(16).toString("hex");
-  const derivedKey = scryptSync(plainPassword, salt, 64).toString("hex");
-  return `scrypt:${salt}:${derivedKey}`;
-}
 
 async function main() {
   const connectionString = process.env.DATABASE_URL;
@@ -49,6 +43,11 @@ async function main() {
 
     // 2. Demo kullanıcılar (3 kullanıcı: Yönetici, Teknisyen, Operatör)
     const demoPassword = process.env.DEMO_USER_PASSWORD ?? "AtolyeDemo!2026";
+    const [managerHash, technicianHash, operatorHash] = await Promise.all([
+      hashPassword(demoPassword),
+      hashPassword(demoPassword),
+      hashPassword(demoPassword),
+    ]);
 
     const manager = await prisma.user.upsert({
       where: { email: "yonetici@bartinmetal.demo" },
@@ -64,11 +63,21 @@ async function main() {
         organizationId: organization.id,
         fullName: "Ahmet Yılmaz",
         email: "yonetici@bartinmetal.demo",
-        passwordHash: hashPassword(demoPassword),
         role: UserRole.MANAGER,
         phone: "05320000001",
         isActive: true,
         emailVerified: true,
+      },
+    });
+
+    await prisma.account.upsert({
+      where: { providerId_accountId: { providerId: "credential", accountId: manager.id } },
+      update: { password: managerHash },
+      create: {
+        userId: manager.id,
+        providerId: "credential",
+        accountId: manager.id,
+        password: managerHash,
       },
     });
 
@@ -86,11 +95,21 @@ async function main() {
         organizationId: organization.id,
         fullName: "Mehmet Demir",
         email: "teknisyen@bartinmetal.demo",
-        passwordHash: hashPassword(demoPassword),
         role: UserRole.TECHNICIAN,
         phone: "05320000002",
         isActive: true,
         emailVerified: true,
+      },
+    });
+
+    await prisma.account.upsert({
+      where: { providerId_accountId: { providerId: "credential", accountId: technician.id } },
+      update: { password: technicianHash },
+      create: {
+        userId: technician.id,
+        providerId: "credential",
+        accountId: technician.id,
+        password: technicianHash,
       },
     });
 
@@ -108,11 +127,21 @@ async function main() {
         organizationId: organization.id,
         fullName: "Ayşe Kaya",
         email: "operator@bartinmetal.demo",
-        passwordHash: hashPassword(demoPassword),
         role: UserRole.OPERATOR,
         phone: "05320000003",
         isActive: true,
         emailVerified: true,
+      },
+    });
+
+    await prisma.account.upsert({
+      where: { providerId_accountId: { providerId: "credential", accountId: operator.id } },
+      update: { password: operatorHash },
+      create: {
+        userId: operator.id,
+        providerId: "credential",
+        accountId: operator.id,
+        password: operatorHash,
       },
     });
 

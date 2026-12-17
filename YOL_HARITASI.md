@@ -22,8 +22,8 @@ Büyük (major) sürümler sabittir. Tam sürüm numaraları Faz 1 sonunda `npm 
 | Bileşenler | shadcn/ui | güncel CLI | |
 | Veritabanı | PostgreSQL | 17.x | 17.12 |
 | ORM | Prisma | 7.x | 7.10.1 |
-| Doğrulama | Zod | 4.x | |
-| Kimlik doğrulama | Better Auth (veya Auth.js v5) | güncel | |
+| Doğrulama | Zod | 4.x | 4.6.7 |
+| Kimlik doğrulama | Better Auth (veya Auth.js v5) | güncel | Better Auth 1.7.30 |
 | Yapay zekâ | @anthropic-ai/sdk, model: `claude-sonnet-5-5` | güncel | |
 | Görsel işleme | sharp | güncel | |
 | QR | qrcode | güncel | |
@@ -45,7 +45,7 @@ Ayrıntılar `.cursor/rules/` klasöründeki kural dosyalarındadır. Her fazın
 |---|---|---|
 | 1 | [Proje iskeleti ve geliştirme ortamı](yol-haritasi/faz-1.md) | [x] |
 | 2 | [Veritabanı şeması (PostgreSQL + Prisma)](yol-haritasi/faz-2.md) | [x] |
-| 3 | [Kimlik doğrulama](yol-haritasi/faz-3.md) | [ ] |
+| 3 | [Kimlik doğrulama](yol-haritasi/faz-3.md) | [x] |
 | 4 | [Roller ve çok kiracılı veri izolasyonu](yol-haritasi/faz-4.md) | [ ] |
 | 5 | [Tasarım sistemi ve ana yerleşim](yol-haritasi/faz-5.md) | [ ] |
 | 6 | [Makine envanteri](yol-haritasi/faz-6.md) | [ ] |

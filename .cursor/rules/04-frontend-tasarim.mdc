@@ -1,0 +1,16 @@
+---
+description: Front-end tasarım kalitesi ilkeleri
+globs: ["src/**/*.tsx", "src/**/*.css"]
+alwaysApply: false
+---
+# Front-end tasarım kalitesi (öncelik 4)
+- **Tasarım sistemi:** Renk, yazı boyutu, boşluk ve köşe yuvarlaklığı değerleri Tailwind teması/CSS değişkenlerindedir. Sayfalarda sabit (hard-coded) renk kullanma.
+- **Bileşenler:** shadcn/ui tabanlı ortak bileşenler kullan; aynı işi yapan ikinci bileşen yazma.
+- **Tema:** Açık ve koyu tema desteklenir; iki temada da kontrast kontrol edilir.
+- **Erişilebilirlik:** WCAG AA kontrast; klavye ile tüm işlevler; görünür odak halkası; ikonlu butonlara `aria-label`; görsellere `alt`; renk tek başına anlam taşımaz (ikon/metin ekle).
+- **Tipografi:** Okunaklı gövde yazısı (en az 16px mobilde), net başlık hiyerarşisi, satır uzunluğu sınırlı.
+- **Yerleşim:** Mobilde alt gezinme, masaüstünde yan menü; tutarlı boşluk ölçeği; kartlar ve tablolar mobilde kart görünümüne dönüşür.
+- **Durumlar:** Her bileşen için normal, yükleniyor, boş, hata ve devre dışı durumları tasarlanır.
+- **Hareket:** Animasyon kısa ve anlamlıdır; `prefers-reduced-motion` desteklenir.
+- **Tutarlılık:** Aciliyet ve durum rozetleri her yerde aynı renk ve ikonla gösterilir.
+- **Kalite kontrolü:** Teslim öncesi 360px, 768px ve 1280px genişliklerde ve iki temada gözle kontrol edilir.

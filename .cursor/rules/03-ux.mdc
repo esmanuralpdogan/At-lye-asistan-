@@ -1,0 +1,16 @@
+---
+description: Kullanıcı deneyimi (UX) ilkeleri
+alwaysApply: true
+---
+# Kullanıcı deneyimi (öncelik 3)
+- **Mobil öncelikli:** Önce 360px genişliği tasarla, sonra büyüt. Birincil kullanıcı atölyede telefonla çalışan operatördür.
+- **Az dokunuş:** Arıza bildirimi QR okutmadan başlayarak en fazla 3 dokunuşta tamamlanır.
+- **Büyük hedefler:** Dokunmatik alanlar en az 44x44px; eldivenli kullanım düşünülerek butonlar geniş ve aralıklı.
+- **Geri bildirim:** Her işlemde yükleniyor (skeleton/spinner), başarı ve hata durumu görünür. Boş ekranlar yönlendirici metin içerir.
+- **Hata mesajları:** Sade Türkçe, ne olduğunu ve ne yapılacağını söyler; teknik ayrıntı göstermez.
+- **Veri kaybı yok:** Yarım kalan form taslağı korunur; ağ hatasında kullanıcının yazdığı kaybolmaz.
+- **Form:** Etiketler görünür, doğru klavye tipi (`type`, `inputMode`), hata alanın hemen altında, tek sütun.
+- **Geri alınabilirlik:** Silme gibi yıkıcı işlem onay ister, mümkünse arşivleme/geri alma sunar.
+- **Yapay zekâ şeffaflığı:** Öneriler "yapay zekâ önerisidir" ibaresiyle sunulur, güven seviyesi gösterilir, teknisyen onayı gerekir.
+- **Dil:** Tüm arayüz sade Türkçe; teknik jargon ve kısaltma kullanma.
+- **Gezinme:** Mevcut konum belli, geri dönüş kolay, en fazla iki seviye menü.

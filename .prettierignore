@@ -1,0 +1,12 @@
+.next/
+node_modules/
+out/
+build/
+coverage/
+package-lock.json
+next-env.d.ts
+yol-haritasi/
+YOL_HARITASI.md
+AGENTS.md
+README.md
+PROJE_MAKALESI*.md

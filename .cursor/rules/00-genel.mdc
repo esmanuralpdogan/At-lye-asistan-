@@ -1,0 +1,13 @@
+---
+description: Proje geneli çalışma kuralları
+alwaysApply: true
+---
+# Genel kurallar
+- Proje: Atölye Asistanı (Next.js App Router, TypeScript strict, PostgreSQL, Prisma, Tailwind, shadcn/ui, Claude API).
+- Sadece istenen fazı (`yol-haritasi/faz-N.md`) uygula; kapsam dışına çıkma.
+- Arayüz metinleri Türkçe; kod, değişken ve commit mesajları İngilizce veya faz dosyasındaki gibi.
+- `any` kullanma; tüm dış girdiler Zod ile doğrulanır.
+- Sunucu mantığı `src/server`, ortak yardımcılar `src/lib`, bileşenler `src/components` içinde durur.
+- Her değişiklikte öncelik sırası: güvenlik, performans, UX, tasarım kalitesi. Dördü de her fazda kontrol edilir.
+- Bitirmeden `npm run lint` ve `npm run build` çalıştır, hata bırakma.
+- Gizli anahtar, token veya parolayı koda yazma; `.env` dosyasını commit etme.

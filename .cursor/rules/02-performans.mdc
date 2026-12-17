@@ -1,0 +1,15 @@
+---
+description: Performans ve hız ilkeleri
+alwaysApply: true
+---
+# Performans ve hız (öncelik 2)
+- **Hedef:** Mobil Lighthouse performans 90+; ilk anlamlı içerik hızlı; etkileşim gecikmesi düşük.
+- **Sunucu bileşenleri:** Varsayılan olarak Server Component kullan; `use client` sadece etkileşim gereken küçük bileşenlerde.
+- **Veritabanı:** Filtre ve sıralama sütunlarına indeks; N+1 sorgudan kaçın (`include`/`select` ile gerekli alanı çek); liste sorguları sayfalanır.
+- **Hesaplamalar:** Toplam/ortalama gibi hesaplar veritabanında (aggregate) yapılır, JS'e büyük veri çekilmez.
+- **Görseller:** Yüklemede küçült (en fazla 1600px, WebP); gösterimde `next/image`; boyutları belirt (layout kayması olmasın).
+- **Paket boyutu:** Ağır kütüphaneler (grafik, ses) dinamik import ile gerektiğinde yüklenir; kullanılmayan bağımlılık eklenmez.
+- **Önbellek:** Sık okunan, nadir değişen veri önbelleğe alınır; değişince doğru şekilde geçersiz kılınır.
+- **Yapay zekâ çağrıları:** Arka planda çalışır, sayfayı bloklamaz; `max_tokens` sınırlı; aynı girdi için tekrar çağrı yapılmaz.
+- **Ölçüm:** Her büyük fazdan sonra Lighthouse ve `next build` çıktısı kontrol edilir; sayılar rapora yazılır.
+- **Yazı tipleri:** `next/font` ile; en fazla iki yazı tipi ailesi.

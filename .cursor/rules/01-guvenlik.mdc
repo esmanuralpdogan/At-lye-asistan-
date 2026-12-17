@@ -1,0 +1,16 @@
+---
+description: Güvenlik ilkeleri (her kod değişikliğinde uygulanır)
+alwaysApply: true
+---
+# Güvenlik (öncelik 1)
+- **Yetki:** Her sunucu işlemi ve veri sorgusu oturum + rol kontrolü yapar. Arayüzde butonu gizlemek yetki kontrolü sayılmaz.
+- **Kiracı izolasyonu:** Her sorgu `organizationId` ile filtrelenir. Kimlikle (ID) gelen kaynak, kullanıcının işletmesine ait mi diye doğrulanır (IDOR önlemi).
+- **Girdi doğrulama:** Tüm form, URL ve API girdisi Zod ile sunucuda doğrulanır.
+- **Gizli bilgiler:** API anahtarları ve veritabanı bilgileri yalnızca sunucuda ve `.env` içinde. İstemci koduna `NEXT_PUBLIC_` ile gizli değer verilmez.
+- **Kimlik doğrulama:** Parola güçlü algoritmayla hash'lenir; oturum çerezi `httpOnly`, `secure`, `sameSite`; giriş denemelerine hız sınırı.
+- **Dosya yükleme:** MIME ve boyut sunucuda doğrulanır, rastgele dosya adı, herkese açık klasöre koyma, yetkili uç noktadan servis et, EXIF konum bilgisini temizle.
+- **Enjeksiyon:** Ham SQL yazma; Prisma parametreli sorgu kullan. `dangerouslySetInnerHTML` kullanma.
+- **Yapay zekâ güvenliği:** Kullanıcı metni komuttan ayrı veri olarak verilir; model çıktısı Zod ile doğrulanır ve güvenilmez girdi gibi ele alınır; kullanıcı başına günlük limit.
+- **Başlıklar:** CSP, `X-Content-Type-Options`, `Referrer-Policy`, `frame-ancestors` ayarlanır; HTTPS zorunlu.
+- **Hata yönetimi:** Kullanıcıya iç hata ayrıntısı gösterilmez; hassas veri loglanmaz.
+- **Bağımlılık:** `npm audit` düzenli çalıştırılır, kullanılmayan paket kaldırılır.

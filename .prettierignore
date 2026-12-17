@@ -5,6 +5,8 @@ build/
 coverage/
 package-lock.json
 next-env.d.ts
+src/generated/prisma/
+prisma/migrations/
 yol-haritasi/
 YOL_HARITASI.md
 AGENTS.md

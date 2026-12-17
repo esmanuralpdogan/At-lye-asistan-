@@ -1,0 +1,326 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  OPERATOR
+  TECHNICIAN
+  MANAGER
+}
+
+enum MachineStatus {
+  ACTIVE
+  FAULTY
+  IN_MAINTENANCE
+  INACTIVE
+}
+
+enum FaultCategory {
+  MECHANICAL
+  ELECTRICAL
+  HYDRAULIC
+  PNEUMATIC
+  SOFTWARE
+  THERMAL
+  OTHER
+}
+
+enum FaultPriority {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum FaultStatus {
+  OPEN
+  IN_PROGRESS
+  WAITING_PART
+  RESOLVED
+  CLOSED
+}
+
+enum MediaType {
+  IMAGE
+  AUDIO
+}
+
+enum AiConfidenceLevel {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum MaintenanceType {
+  CORRECTIVE
+  PREVENTIVE
+  INSPECTION
+}
+
+enum NotificationType {
+  FAULT_CREATED
+  FAULT_ASSIGNED
+  FAULT_STATUS_CHANGED
+  RECURRING_FAULT
+  MAINTENANCE_DUE
+  MAINTENANCE_OVERDUE
+}
+
+model Organization {
+  id                 String   @id @default(cuid())
+  name               String
+  slug               String   @unique
+  sector             String?
+  hourlyDowntimeCost Decimal? @map("hourly_downtime_cost") @db.Decimal(10, 2)
+  isActive           Boolean  @default(true) @map("is_active")
+  createdAt          DateTime @default(now()) @map("created_at")
+  updatedAt          DateTime @updatedAt @map("updated_at")
+
+  users            User[]
+  machines         Machine[]
+  faults           Fault[]
+  faultMedia       FaultMedia[]
+  aiAnalyses       AiAnalysis[]
+  maintenanceLogs  MaintenanceLog[]
+  maintenancePlans MaintenancePlan[]
+  notifications    Notification[]
+
+  @@index([createdAt])
+  @@map("organizations")
+}
+
+model User {
+  id             String       @id @default(cuid())
+  organizationId String       @map("organization_id")
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  fullName       String       @map("full_name")
+  email          String       @unique
+  passwordHash   String       @map("password_hash")
+  role           UserRole     @default(OPERATOR)
+  phone          String?
+  isActive       Boolean      @default(true) @map("is_active")
+  emailVerified  Boolean      @default(false) @map("email_verified")
+  lastLoginAt    DateTime?    @map("last_login_at")
+  createdAt      DateTime     @default(now()) @map("created_at")
+  updatedAt      DateTime     @updatedAt @map("updated_at")
+
+  reportedFaults     Fault[]          @relation("ReportedFaults")
+  assignedFaults     Fault[]          @relation("AssignedFaults")
+  approvedAiAnalyses AiAnalysis[]     @relation("ApprovedAiAnalyses")
+  maintenanceLogs    MaintenanceLog[]
+  notifications      Notification[]
+
+  @@index([organizationId])
+  @@index([organizationId, role])
+  @@index([organizationId, isActive])
+  @@index([createdAt])
+  @@map("users")
+}
+
+model Machine {
+  id                 String        @id @default(cuid())
+  organizationId     String        @map("organization_id")
+  organization       Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  code               String
+  name               String
+  brand              String?
+  model              String?
+  serialNumber       String?       @map("serial_number")
+  location           String?
+  qrToken            String        @unique @default(cuid()) @map("qr_token")
+  status             MachineStatus @default(ACTIVE)
+  hourlyDowntimeCost Decimal?      @map("hourly_downtime_cost") @db.Decimal(10, 2)
+  installedAt        DateTime?     @map("installed_at")
+  archivedAt         DateTime?     @map("archived_at")
+  createdAt          DateTime      @default(now()) @map("created_at")
+  updatedAt          DateTime      @updatedAt @map("updated_at")
+
+  faults           Fault[]
+  maintenanceLogs  MaintenanceLog[]
+  maintenancePlans MaintenancePlan[]
+  notifications    Notification[]
+
+  @@unique([organizationId, code])
+  @@index([organizationId])
+  @@index([status])
+  @@index([createdAt])
+  @@index([organizationId, status])
+  @@index([organizationId, createdAt])
+  @@map("machines")
+}
+
+model Fault {
+  id              String        @id @default(cuid())
+  organizationId  String        @map("organization_id")
+  organization    Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  machineId       String        @map("machine_id")
+  machine         Machine       @relation(fields: [machineId], references: [id], onDelete: Restrict)
+  reportedById    String        @map("reported_by_id")
+  reportedBy      User          @relation("ReportedFaults", fields: [reportedById], references: [id], onDelete: Restrict)
+  assignedToId    String?       @map("assigned_to_id")
+  assignedTo      User?         @relation("AssignedFaults", fields: [assignedToId], references: [id], onDelete: SetNull)
+  title           String
+  description     String        @db.Text
+  category        FaultCategory @default(OTHER)
+  priority        FaultPriority @default(MEDIUM)
+  status          FaultStatus   @default(OPEN)
+  isRecurring     Boolean       @default(false) @map("is_recurring")
+  startedAt       DateTime      @default(now()) @map("started_at")
+  resolvedAt      DateTime?     @map("resolved_at")
+  closedAt        DateTime?     @map("closed_at")
+  downtimeMinutes Int?          @map("downtime_minutes")
+  estimatedCost   Decimal?      @map("estimated_cost") @db.Decimal(10, 2)
+  createdAt       DateTime      @default(now()) @map("created_at")
+  updatedAt       DateTime      @updatedAt @map("updated_at")
+
+  media           FaultMedia[]
+  aiAnalysis      AiAnalysis?
+  maintenanceLogs MaintenanceLog[]
+  notifications   Notification[]
+
+  @@index([organizationId])
+  @@index([machineId])
+  @@index([status])
+  @@index([createdAt])
+  @@index([organizationId, status, createdAt])
+  @@index([organizationId, machineId, createdAt])
+  @@index([organizationId, assignedToId, status])
+  @@index([organizationId, priority, status])
+  @@map("faults")
+}
+
+model FaultMedia {
+  id              String       @id @default(cuid())
+  organizationId  String       @map("organization_id")
+  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  faultId         String       @map("fault_id")
+  fault           Fault        @relation(fields: [faultId], references: [id], onDelete: Cascade)
+  type            MediaType
+  storageKey      String       @unique @map("storage_key")
+  mimeType        String       @map("mime_type")
+  sizeBytes       Int          @map("size_bytes")
+  width           Int?
+  height          Int?
+  durationSeconds Int?         @map("duration_seconds")
+  transcript      String?      @db.Text
+  createdAt       DateTime     @default(now()) @map("created_at")
+
+  @@index([organizationId])
+  @@index([faultId])
+  @@index([createdAt])
+  @@index([organizationId, createdAt])
+  @@map("fault_media")
+}
+
+model AiAnalysis {
+  id                   String            @id @default(cuid())
+  organizationId       String            @map("organization_id")
+  organization         Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  faultId              String            @unique @map("fault_id")
+  fault                Fault             @relation(fields: [faultId], references: [id], onDelete: Cascade)
+  modelName            String            @map("model_name")
+  inputHash            String            @map("input_hash")
+  suggestedCategory    FaultCategory     @map("suggested_category")
+  suggestedPriority    FaultPriority     @map("suggested_priority")
+  confidenceLevel      AiConfidenceLevel @map("confidence_level")
+  summary              String            @db.Text
+  probableCauses       Json              @map("probable_causes")
+  suggestedSteps       Json              @map("suggested_steps")
+  safetyWarnings       Json?             @map("safety_warnings")
+  approvedByTechnician Boolean           @default(false) @map("approved_by_technician")
+  approvedById         String?           @map("approved_by_id")
+  approvedBy           User?             @relation("ApprovedAiAnalyses", fields: [approvedById], references: [id], onDelete: SetNull)
+  approvedAt           DateTime?         @map("approved_at")
+  createdAt            DateTime          @default(now()) @map("created_at")
+  updatedAt            DateTime          @updatedAt @map("updated_at")
+
+  @@index([organizationId])
+  @@index([createdAt])
+  @@index([organizationId, inputHash])
+  @@index([organizationId, createdAt])
+  @@map("ai_analyses")
+}
+
+model MaintenanceLog {
+  id              String           @id @default(cuid())
+  organizationId  String           @map("organization_id")
+  organization    Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  machineId       String           @map("machine_id")
+  machine         Machine          @relation(fields: [machineId], references: [id], onDelete: Restrict)
+  faultId         String?          @map("fault_id")
+  fault           Fault?           @relation(fields: [faultId], references: [id], onDelete: SetNull)
+  planId          String?          @map("plan_id")
+  plan            MaintenancePlan? @relation(fields: [planId], references: [id], onDelete: SetNull)
+  performedById   String           @map("performed_by_id")
+  performedBy     User             @relation(fields: [performedById], references: [id], onDelete: Restrict)
+  type            MaintenanceType  @default(CORRECTIVE)
+  summary         String
+  details         String?          @db.Text
+  replacedParts   String?          @map("replaced_parts") @db.Text
+  durationMinutes Int              @map("duration_minutes")
+  cost            Decimal?         @db.Decimal(10, 2)
+  performedAt     DateTime         @default(now()) @map("performed_at")
+  createdAt       DateTime         @default(now()) @map("created_at")
+  updatedAt       DateTime         @updatedAt @map("updated_at")
+
+  @@index([organizationId])
+  @@index([machineId])
+  @@index([faultId])
+  @@index([createdAt])
+  @@index([organizationId, machineId, performedAt])
+  @@index([organizationId, type, performedAt])
+  @@map("maintenance_logs")
+}
+
+model MaintenancePlan {
+  id              String       @id @default(cuid())
+  organizationId  String       @map("organization_id")
+  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  machineId       String       @map("machine_id")
+  machine         Machine      @relation(fields: [machineId], references: [id], onDelete: Cascade)
+  title           String
+  description     String?      @db.Text
+  intervalDays    Int          @map("interval_days")
+  lastCompletedAt DateTime?    @map("last_completed_at")
+  nextDueAt       DateTime     @map("next_due_at")
+  isActive        Boolean      @default(true) @map("is_active")
+  createdAt       DateTime     @default(now()) @map("created_at")
+  updatedAt       DateTime     @updatedAt @map("updated_at")
+
+  logs MaintenanceLog[]
+
+  @@index([organizationId])
+  @@index([machineId])
+  @@index([createdAt])
+  @@index([organizationId, isActive, nextDueAt])
+  @@map("maintenance_plans")
+}
+
+model Notification {
+  id             String           @id @default(cuid())
+  organizationId String           @map("organization_id")
+  organization   Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  userId         String           @map("user_id")
+  user           User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  machineId      String?          @map("machine_id")
+  machine        Machine?         @relation(fields: [machineId], references: [id], onDelete: SetNull)
+  faultId        String?          @map("fault_id")
+  fault          Fault?           @relation(fields: [faultId], references: [id], onDelete: SetNull)
+  type           NotificationType
+  title          String
+  message        String           @db.Text
+  isRead         Boolean          @default(false) @map("is_read")
+  readAt         DateTime?        @map("read_at")
+  createdAt      DateTime         @default(now()) @map("created_at")
+
+  @@index([organizationId])
+  @@index([machineId])
+  @@index([createdAt])
+  @@index([organizationId, userId, isRead, createdAt])
+  @@map("notifications")
+}

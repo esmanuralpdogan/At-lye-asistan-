@@ -20,8 +20,8 @@ Büyük (major) sürümler sabittir. Tam sürüm numaraları Faz 1 sonunda `npm 
 | Dil | TypeScript (strict) | 5.x | 5.9.3 |
 | Stil | Tailwind CSS | 4.x | 4.3.3 |
 | Bileşenler | shadcn/ui | güncel CLI | |
-| Veritabanı | PostgreSQL | 17.x | |
-| ORM | Prisma | 7.x | |
+| Veritabanı | PostgreSQL | 17.x | 17.12 |
+| ORM | Prisma | 7.x | 7.10.1 |
 | Doğrulama | Zod | 4.x | |
 | Kimlik doğrulama | Better Auth (veya Auth.js v5) | güncel | |
 | Yapay zekâ | @anthropic-ai/sdk, model: `claude-sonnet-5-5` | güncel | |
@@ -44,7 +44,7 @@ Ayrıntılar `.cursor/rules/` klasöründeki kural dosyalarındadır. Her fazın
 | Faz | Konu | Durum |
 |---|---|---|
 | 1 | [Proje iskeleti ve geliştirme ortamı](yol-haritasi/faz-1.md) | [x] |
-| 2 | [Veritabanı şeması (PostgreSQL + Prisma)](yol-haritasi/faz-2.md) | [ ] |
+| 2 | [Veritabanı şeması (PostgreSQL + Prisma)](yol-haritasi/faz-2.md) | [x] |
 | 3 | [Kimlik doğrulama](yol-haritasi/faz-3.md) | [ ] |
 | 4 | [Roller ve çok kiracılı veri izolasyonu](yol-haritasi/faz-4.md) | [ ] |
 | 5 | [Tasarım sistemi ve ana yerleşim](yol-haritasi/faz-5.md) | [ ] |

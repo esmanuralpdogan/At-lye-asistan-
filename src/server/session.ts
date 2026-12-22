@@ -3,6 +3,13 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type { UserRole } from "@/generated/prisma/enums";
 import { auth } from "@/server/auth";
+import { db } from "@/server/db";
+
+export type ActiveSessionOrganization = {
+  id: string;
+  name: string;
+  sector: string | null;
+};
 
 export type ActiveSessionUser = {
   id: string;
@@ -17,10 +24,13 @@ export type ActiveSession = {
   sessionId: string;
   expiresAt: Date;
   user: ActiveSessionUser;
+  organization: ActiveSessionOrganization;
 };
 
 /**
- * İstek başına tek seferde oturum bilgisini çözer (Better Auth cookieCache destekli).
+ * İstek başına tek seferde (React cache) oturumu ve güncel kullanıcı/rol/aktiflik
+ * bilgisini sunucuda doğrular. Böylece rol değişikliği veya pasifleştirme anında
+ * geçerli olur ve aynı istek içinde tekrar eden sorgu atılmaz.
  */
 export const getServerSession = cache(async (): Promise<ActiveSession | null> => {
   const session = await auth.api.getSession({
@@ -31,7 +41,27 @@ export const getServerSession = cache(async (): Promise<ActiveSession | null> =>
     return null;
   }
 
-  if (session.user.isActive === false) {
+  const currentUser = await db.user.findUnique({
+    where: { id: session.user.id },
+    select: {
+      id: true,
+      fullName: true,
+      email: true,
+      organizationId: true,
+      role: true,
+      isActive: true,
+      organization: {
+        select: {
+          id: true,
+          name: true,
+          sector: true,
+          isActive: true,
+        },
+      },
+    },
+  });
+
+  if (!currentUser || !currentUser.isActive || !currentUser.organization.isActive) {
     return null;
   }
 
@@ -39,12 +69,17 @@ export const getServerSession = cache(async (): Promise<ActiveSession | null> =>
     sessionId: session.session.id,
     expiresAt: session.session.expiresAt,
     user: {
-      id: session.user.id,
-      fullName: session.user.name,
-      email: session.user.email,
-      organizationId: session.user.organizationId,
-      role: session.user.role as UserRole,
-      isActive: session.user.isActive,
+      id: currentUser.id,
+      fullName: currentUser.fullName,
+      email: currentUser.email,
+      organizationId: currentUser.organizationId,
+      role: currentUser.role,
+      isActive: currentUser.isActive,
+    },
+    organization: {
+      id: currentUser.organization.id,
+      name: currentUser.organization.name,
+      sector: currentUser.organization.sector,
     },
   };
 });

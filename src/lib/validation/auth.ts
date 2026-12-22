@@ -1,6 +1,6 @@
 import * as z from "zod";
 
-const passwordRules = z
+export const passwordRules = z
   .string({ error: "Parola gereklidir." })
   .min(8, { error: "Parola en az 8 karakter olmalıdır." })
   .max(128, { error: "Parola en fazla 128 karakter olabilir." })

@@ -13,7 +13,7 @@ import type {
 export const USER_ROLE_LABELS: Record<UserRole, string> = {
   OPERATOR: "Operatör",
   TECHNICIAN: "Teknisyen",
-  MANAGER: "Yönetici",
+  ADMIN: "Yönetici",
 };
 
 export const MACHINE_STATUS_LABELS: Record<MachineStatus, string> = {

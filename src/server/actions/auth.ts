@@ -126,7 +126,7 @@ export async function registerAction(
           organizationId: organization.id,
           fullName,
           email,
-          role: UserRole.MANAGER,
+          role: UserRole.ADMIN,
           isActive: true,
           emailVerified: false,
         },

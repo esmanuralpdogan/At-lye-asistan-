@@ -43,18 +43,18 @@ async function main() {
 
     // 2. Demo kullanıcılar (3 kullanıcı: Yönetici, Teknisyen, Operatör)
     const demoPassword = process.env.DEMO_USER_PASSWORD ?? "AtolyeDemo!2026";
-    const [managerHash, technicianHash, operatorHash] = await Promise.all([
+    const [adminHash, technicianHash, operatorHash] = await Promise.all([
       hashPassword(demoPassword),
       hashPassword(demoPassword),
       hashPassword(demoPassword),
     ]);
 
-    const manager = await prisma.user.upsert({
+    const admin = await prisma.user.upsert({
       where: { email: "yonetici@bartinmetal.demo" },
       update: {
         organizationId: organization.id,
         fullName: "Ahmet Yılmaz",
-        role: UserRole.MANAGER,
+        role: UserRole.ADMIN,
         phone: "05320000001",
         isActive: true,
         emailVerified: true,
@@ -63,7 +63,7 @@ async function main() {
         organizationId: organization.id,
         fullName: "Ahmet Yılmaz",
         email: "yonetici@bartinmetal.demo",
-        role: UserRole.MANAGER,
+        role: UserRole.ADMIN,
         phone: "05320000001",
         isActive: true,
         emailVerified: true,
@@ -71,13 +71,13 @@ async function main() {
     });
 
     await prisma.account.upsert({
-      where: { providerId_accountId: { providerId: "credential", accountId: manager.id } },
-      update: { password: managerHash },
+      where: { providerId_accountId: { providerId: "credential", accountId: admin.id } },
+      update: { password: adminHash },
       create: {
-        userId: manager.id,
+        userId: admin.id,
         providerId: "credential",
-        accountId: manager.id,
-        password: managerHash,
+        accountId: admin.id,
+        password: adminHash,
       },
     });
 
@@ -301,7 +301,7 @@ async function main() {
               },
               {
                 organizationId: organization.id,
-                userId: manager.id,
+                userId: admin.id,
                 machineId: cncMachine.id,
                 type: NotificationType.FAULT_CREATED,
                 title: "Yüksek öncelikli arıza bildirimi",
@@ -367,7 +367,7 @@ async function main() {
     }
 
     console.info(
-      `Seed tamamlandı: 1 işletme (${organization.name}), 3 kullanıcı (${manager.email}, ${technician.email}, ${operator.email}), ${machines.length} makine.`
+      `Seed tamamlandı: 1 işletme (${organization.name}), 3 kullanıcı (${admin.email}, ${technician.email}, ${operator.email}), ${machines.length} makine.`
     );
   } finally {
     await prisma.$disconnect();

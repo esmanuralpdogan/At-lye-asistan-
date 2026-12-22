@@ -10,7 +10,7 @@ datasource db {
 enum UserRole {
   OPERATOR
   TECHNICIAN
-  MANAGER
+  ADMIN
 }
 
 enum MachineStatus {
@@ -82,6 +82,7 @@ model Organization {
   updatedAt          DateTime @updatedAt @map("updated_at")
 
   users            User[]
+  invitations      Invitation[]
   machines         Machine[]
   faults           Fault[]
   faultMedia       FaultMedia[]
@@ -113,6 +114,7 @@ model User {
   reportedFaults     Fault[]          @relation("ReportedFaults")
   assignedFaults     Fault[]          @relation("AssignedFaults")
   approvedAiAnalyses AiAnalysis[]     @relation("ApprovedAiAnalyses")
+  sentInvitations    Invitation[]     @relation("SentInvitations")
   maintenanceLogs    MaintenanceLog[]
   notifications      Notification[]
   sessions           Session[]
@@ -123,6 +125,28 @@ model User {
   @@index([organizationId, isActive])
   @@index([createdAt])
   @@map("users")
+}
+
+model Invitation {
+  id             String       @id @default(cuid())
+  organizationId String       @map("organization_id")
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  email          String
+  role           UserRole     @default(OPERATOR)
+  tokenHash      String       @unique @map("token_hash")
+  invitedById    String       @map("invited_by_id")
+  invitedBy      User         @relation("SentInvitations", fields: [invitedById], references: [id], onDelete: Cascade)
+  expiresAt      DateTime     @map("expires_at")
+  acceptedAt     DateTime?    @map("accepted_at")
+  revokedAt      DateTime?    @map("revoked_at")
+  createdAt      DateTime     @default(now()) @map("created_at")
+  updatedAt      DateTime     @updatedAt @map("updated_at")
+
+  @@index([organizationId])
+  @@index([organizationId, email])
+  @@index([organizationId, createdAt])
+  @@index([expiresAt])
+  @@map("invitations")
 }
 
 model Machine {

@@ -9,6 +9,7 @@ Bu doküman, Faz 2 kapsamında PostgreSQL 17 ve Prisma 7 ile tasarlanan çok kir
 ```mermaid
 erDiagram
     Organization ||--o{ User : "barındırır"
+    Organization ||--o{ Invitation : "gönderir"
     Organization ||--o{ Machine : "sahiptir"
     Organization ||--o{ Fault : "kapsar"
     Organization ||--o{ FaultMedia : "kapsar"
@@ -25,6 +26,7 @@ erDiagram
     User ||--o{ Fault : "bildirir (reportedBy)"
     User ||--o{ Fault : "atanır (assignedTo)"
     User ||--o{ AiAnalysis : "onaylar (approvedBy)"
+    User ||--o{ Invitation : "davet eder (invitedBy)"
     User ||--o{ MaintenanceLog : "uygular (performedBy)"
     User ||--o{ Notification : "alır"
 
@@ -46,6 +48,7 @@ Kiracı (işletme) izolasyonunu sağlamak için `Organization` dışındaki **t�
 | ----------------- | ------------------- | ----------------------------------------------------------------------------------------- |
 | `Organization`    | `organizations`     | İşletme (kiracı) kaydı ve varsayılan saatlik duruş maliyeti                               |
 | `User`            | `users`             | İşletmeye bağlı operatör, teknisyen ve yönetici hesapları                                 |
+| `Invitation`      | `invitations`       | Tek kullanımlık, süreli ve SHA-256 özetli çalışan davet kayıtları                         |
 | `Machine`         | `machines`          | Makine envanteri, benzersiz `qr_token` ve arşivleme bilgisi                               |
 | `Fault`           | `faults`            | Arıza bildirimleri, kategori, aciliyet, durum, duruş süresi ve tahmini maliyet            |
 | `FaultMedia`      | `fault_media`       | Arızaya eklenen fotoğraf/ses kayıtları (sunucu içi `storage_key`, boyut ve transkript)    |
@@ -93,7 +96,7 @@ Kod tarafındaki sabit eşlemeler `src/lib/domain-labels.ts` dosyasında tutulur
 | ------------ | ------------- |
 | `OPERATOR`   | Operatör      |
 | `TECHNICIAN` | Teknisyen     |
-| `MANAGER`    | Yönetici      |
+| `ADMIN`      | Yönetici      |
 
 ### Arıza Kategorileri (`FaultCategory`)
 

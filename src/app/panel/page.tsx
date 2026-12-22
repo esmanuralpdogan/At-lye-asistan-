@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { Building2, Palette, ShieldCheck, Users } from "lucide-react";
+import { Building2, Cog, Palette, Plus, ShieldCheck, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -75,6 +75,14 @@ async function ProtectedPanelContent() {
               <strong className="font-mono text-base text-foreground">{machineCount}</strong>
             </p>
           </CardContent>
+          <CardFooter>
+            <Button asChild variant="outline">
+              <Link href="/panel/makineler">
+                <Cog aria-hidden="true" className="size-4" />
+                <span>Makine Envanterini Aç</span>
+              </Link>
+            </Button>
+          </CardFooter>
         </Card>
 
         <Card>
@@ -112,6 +120,12 @@ async function ProtectedPanelContent() {
           </CardHeader>
           <CardFooter className="bg-transparent">
             <Button asChild size="lg">
+              <Link href="/panel/makineler/yeni">
+                <Plus aria-hidden="true" className="size-4" />
+                <span>Yeni Makine Ekle</span>
+              </Link>
+            </Button>
+            <Button asChild variant="outline">
               <Link href="/panel/kullanicilar">
                 <Users aria-hidden="true" className="size-4" />
                 <span>Kullanıcı Yönetimi</span>

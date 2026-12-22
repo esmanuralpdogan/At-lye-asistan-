@@ -3,6 +3,7 @@ import type {
   FaultCategory,
   FaultPriority,
   FaultStatus,
+  MachineCriticality,
   MachineStatus,
   MaintenanceType,
   MediaType,
@@ -21,6 +22,20 @@ export const MACHINE_STATUS_LABELS: Record<MachineStatus, string> = {
   FAULTY: "Arızalı",
   IN_MAINTENANCE: "Bakımda",
   INACTIVE: "Pasif",
+};
+
+export const MACHINE_CRITICALITY_LABELS: Record<MachineCriticality, string> = {
+  LOW: "Düşük",
+  MEDIUM: "Orta",
+  HIGH: "Yüksek",
+  CRITICAL: "Kritik",
+};
+
+export const MACHINE_CRITICALITY_DESCRIPTIONS: Record<MachineCriticality, string> = {
+  LOW: "Duruşu üretimi doğrudan aksatmaz, yedeklenebilir ekipman.",
+  MEDIUM: "Standart üretim ekipmanı, planlı müdahale ile yönetilir.",
+  HIGH: "Ana üretim hattında yer alır, duruşu verimi belirgin düşürür.",
+  CRITICAL: "Darboğaz makinesi, duruşu üretimi durdurur; öncelikli müdahale gerekir.",
 };
 
 export const FAULT_CATEGORY_LABELS: Record<FaultCategory, string> = {

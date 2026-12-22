@@ -13,11 +13,17 @@ import {
   Wrench,
   type LucideIcon,
 } from "lucide-react";
-import { FaultPriority, FaultStatus, MachineStatus } from "@/generated/prisma/enums";
+import {
+  FaultPriority,
+  FaultStatus,
+  MachineCriticality,
+  MachineStatus,
+} from "@/generated/prisma/enums";
 import { Badge } from "@/components/ui/badge";
 import {
   FAULT_PRIORITY_LABELS,
   FAULT_STATUS_LABELS,
+  MACHINE_CRITICALITY_LABELS,
   MACHINE_STATUS_LABELS,
 } from "@/lib/domain-labels";
 
@@ -48,6 +54,13 @@ const MACHINE_STATUS_META: Record<MachineStatus, BadgeMeta> = {
   [MachineStatus.FAULTY]: { variant: "danger", Icon: TriangleAlert },
   [MachineStatus.IN_MAINTENANCE]: { variant: "warning", Icon: Wrench },
   [MachineStatus.INACTIVE]: { variant: "neutral", Icon: PauseCircle },
+};
+
+const MACHINE_CRITICALITY_META: Record<MachineCriticality, BadgeMeta> = {
+  [MachineCriticality.LOW]: { variant: "neutral", Icon: ArrowDown },
+  [MachineCriticality.MEDIUM]: { variant: "info", Icon: Minus },
+  [MachineCriticality.HIGH]: { variant: "warning", Icon: ArrowUp },
+  [MachineCriticality.CRITICAL]: { variant: "danger", Icon: AlertOctagon },
 };
 
 /**
@@ -109,6 +122,39 @@ export function MachineStatusBadge({
     <Badge variant={variant} className={className}>
       <Icon aria-hidden="true" />
       <span>{label}</span>
+    </Badge>
+  );
+}
+
+/**
+ * Makine kritiklik seviyesi rozeti: renk, ikon ve Türkçe etiket birlikte gösterilir.
+ */
+export function MachineCriticalityBadge({
+  criticality,
+  className,
+}: {
+  criticality: MachineCriticality;
+  className?: string;
+}) {
+  const { variant, Icon } = MACHINE_CRITICALITY_META[criticality];
+  const label = MACHINE_CRITICALITY_LABELS[criticality] ?? criticality;
+
+  return (
+    <Badge variant={variant} className={className}>
+      <Icon aria-hidden="true" />
+      <span>{label}</span>
+    </Badge>
+  );
+}
+
+/**
+ * Arşivlenmiş makine rozeti.
+ */
+export function MachineArchivedBadge({ className }: { className?: string }) {
+  return (
+    <Badge variant="neutral" className={className}>
+      <Archive aria-hidden="true" />
+      <span>Arşivlendi</span>
     </Badge>
   );
 }

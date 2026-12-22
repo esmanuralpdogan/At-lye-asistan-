@@ -1,6 +1,6 @@
 import { UserRole } from "@/generated/prisma/enums";
 
-export type NavIconKey = "dashboard" | "users" | "palette";
+export type NavIconKey = "dashboard" | "machines" | "users" | "palette";
 
 export type NavItem = {
   href: string;
@@ -25,6 +25,12 @@ export const APP_NAV_ITEMS: ReadonlyArray<NavItem> = [
     shortLabel: "Özet",
     icon: "dashboard",
     exact: true,
+  },
+  {
+    href: "/panel/makineler",
+    label: "Makineler",
+    shortLabel: "Makineler",
+    icon: "machines",
   },
   {
     href: "/panel/kullanicilar",

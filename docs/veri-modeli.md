@@ -49,7 +49,7 @@ Kiracı (işletme) izolasyonunu sağlamak için `Organization` dışındaki **t�
 | `Organization`    | `organizations`     | İşletme (kiracı) kaydı ve varsayılan saatlik duruş maliyeti                               |
 | `User`            | `users`             | İşletmeye bağlı operatör, teknisyen ve yönetici hesapları                                 |
 | `Invitation`      | `invitations`       | Tek kullanımlık, süreli ve SHA-256 özetli çalışan davet kayıtları                         |
-| `Machine`         | `machines`          | Makine envanteri, benzersiz `qr_token` ve arşivleme bilgisi                               |
+| `Machine`         | `machines`          | Makine envanteri, kritiklik seviyesi, benzersiz `qr_token` ve arşivleme bilgisi           |
 | `Fault`           | `faults`            | Arıza bildirimleri, kategori, aciliyet, durum, duruş süresi ve tahmini maliyet            |
 | `FaultMedia`      | `fault_media`       | Arızaya eklenen fotoğraf/ses kayıtları (sunucu içi `storage_key`, boyut ve transkript)    |
 | `AiAnalysis`      | `ai_analyses`       | Yapay zekâ arıza önerileri, güven seviyesi, önbellek için `input_hash` ve teknisyen onayı |
@@ -74,6 +74,9 @@ Kiracı (işletme) izolasyonunu sağlamak için `Organization` dışındaki **t�
 
 - Tüm kiracı tablolarında `organization_id` ve `created_at` indeksleri bulunur.
 - Sık sorgulanan `machine_id`, `status` ve bileşik filtre/sıralama kombinasyonları indekslenmiştir:
+  - `machines(organization_id, archived_at, created_at)` — aktif/arşivlenmiş makine listesi ve sayfalama
+  - `machines(organization_id, archived_at, status)` ve `machines(organization_id, archived_at, criticality)` — makine durum ve kritiklik filtreleri
+  - `machines(organization_id, name)`, `machines(organization_id, serial_number)`, `machines(organization_id, location)` — makine arama sorguları
   - `faults(organization_id, status, created_at)` — aktif/kapanan arıza listeleri
   - `faults(organization_id, machine_id, created_at)` — makine bazlı arıza ve tekrar tespiti
   - `faults(organization_id, assigned_to_id, status)` — teknisyen iş kuyruğu
@@ -131,6 +134,15 @@ Kod tarafındaki sabit eşlemeler `src/lib/domain-labels.ts` dosyasında tutulur
 ## 5. Durum ve Aciliyet Renk / İkon Eşlemesi (Tasarım Sistemi Notu)
 
 Erişilebilirlik (WCAG AA) gereği renk tek başına anlam taşımaz; her rozet metin etiketi ve önerilen ikon ile birlikte kullanılır. Renk değerleri `src/styles/tokens.css` içindeki CSS değişkenlerinden alınır (sabit renk yazılmaz).
+
+### Makine Kritikliği (`MachineCriticality`)
+
+| Enum Değeri | Türkçe Etiket | Tasarım Tokenı       | Önerilen İkon  |
+| ----------- | ------------- | -------------------- | -------------- |
+| `LOW`       | Düşük         | `--status-neutral`   | `ArrowDown`    |
+| `MEDIUM`    | Orta          | `--status-info`      | `Minus`        |
+| `HIGH`      | Yüksek        | `--status-warning`   | `ArrowUp`      |
+| `CRITICAL`  | Kritik        | `--status-danger`    | `AlertOctagon` |
 
 ### Makine Durumu (`MachineStatus`)
 

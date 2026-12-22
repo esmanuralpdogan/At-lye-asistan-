@@ -20,6 +20,13 @@ enum MachineStatus {
   INACTIVE
 }
 
+enum MachineCriticality {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
 enum FaultCategory {
   MECHANICAL
   ELECTRICAL
@@ -159,13 +166,14 @@ model Machine {
   model              String?
   serialNumber       String?       @map("serial_number")
   location           String?
-  qrToken            String        @unique @default(cuid()) @map("qr_token")
-  status             MachineStatus @default(ACTIVE)
-  hourlyDowntimeCost Decimal?      @map("hourly_downtime_cost") @db.Decimal(10, 2)
-  installedAt        DateTime?     @map("installed_at")
-  archivedAt         DateTime?     @map("archived_at")
-  createdAt          DateTime      @default(now()) @map("created_at")
-  updatedAt          DateTime      @updatedAt @map("updated_at")
+  qrToken            String             @unique @default(cuid()) @map("qr_token")
+  status             MachineStatus      @default(ACTIVE)
+  criticality        MachineCriticality @default(MEDIUM)
+  hourlyDowntimeCost Decimal?           @map("hourly_downtime_cost") @db.Decimal(10, 2)
+  installedAt        DateTime?          @map("installed_at")
+  archivedAt         DateTime?          @map("archived_at")
+  createdAt          DateTime           @default(now()) @map("created_at")
+  updatedAt          DateTime           @updatedAt @map("updated_at")
 
   faults           Fault[]
   maintenanceLogs  MaintenanceLog[]
@@ -178,6 +186,12 @@ model Machine {
   @@index([createdAt])
   @@index([organizationId, status])
   @@index([organizationId, createdAt])
+  @@index([organizationId, archivedAt, createdAt])
+  @@index([organizationId, archivedAt, status])
+  @@index([organizationId, archivedAt, criticality])
+  @@index([organizationId, name])
+  @@index([organizationId, serialNumber])
+  @@index([organizationId, location])
   @@map("machines")
 }
 

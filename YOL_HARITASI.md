@@ -48,7 +48,7 @@ Ayrıntılar `.cursor/rules/` klasöründeki kural dosyalarındadır. Her fazın
 | 3 | [Kimlik doğrulama](yol-haritasi/faz-3.md) | [x] |
 | 4 | [Roller ve çok kiracılı veri izolasyonu](yol-haritasi/faz-4.md) | [x] |
 | 5 | [Tasarım sistemi ve ana yerleşim](yol-haritasi/faz-5.md) | [x] |
-| 6 | [Makine envanteri](yol-haritasi/faz-6.md) | [ ] |
+| 6 | [Makine envanteri](yol-haritasi/faz-6.md) | [x] |
 | 7 | [QR kod üretimi ve okutma akışı](yol-haritasi/faz-7.md) | [ ] |
 | 8 | [Arıza bildirimi (form + fotoğraf)](yol-haritasi/faz-8.md) | [ ] |
 | 9 | [Sesle arıza bildirimi](yol-haritasi/faz-9.md) | [ ] |

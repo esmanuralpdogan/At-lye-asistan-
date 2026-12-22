@@ -10,6 +10,8 @@ import {
   type MachineListQuery,
   type MachineSortOption,
 } from "@/lib/validation/machines";
+import { qrTokenSchema } from "@/lib/validation/qr";
+import { getQrTokenVersionTag } from "@/server/qr-tokens";
 import type { TenantDb } from "@/server/tenant-db";
 
 export const MACHINE_PAGE_SIZE = 12;
@@ -38,11 +40,41 @@ export type SerializedMachineListItem = {
 };
 
 export type SerializedMachineDetail = SerializedMachineListItem & {
+  qrToken: string;
+  qrVersionTag: string;
   updatedAt: string;
   organizationHourlyDowntimeCost: number | null;
   totalFaultCount: number;
   maintenanceLogCount: number;
   activePlanCount: number;
+};
+
+export type SerializedMachineQrScanSummary = {
+  id: string;
+  code: string;
+  name: string;
+  brand: string | null;
+  model: string | null;
+  serialNumber: string | null;
+  location: string | null;
+  status: MachineStatus;
+  criticality: MachineCriticality;
+  archivedAt: string | null;
+  openFaultCount: number;
+  maintenanceLogCount: number;
+};
+
+export type SerializedMachineQrLabelItem = {
+  id: string;
+  code: string;
+  name: string;
+  brand: string | null;
+  model: string | null;
+  location: string | null;
+  qrToken: string;
+  status: MachineStatus;
+  criticality: MachineCriticality;
+  archivedAt: string | null;
 };
 
 export type MachineInventorySummary = {
@@ -160,6 +192,7 @@ export async function getMachineInventoryPageData(
       model: true,
       serialNumber: true,
       location: true,
+      qrToken: true,
       status: true,
       criticality: true,
       hourlyDowntimeCost: true,
@@ -230,6 +263,7 @@ export async function getMachineDetailById(
       model: true,
       serialNumber: true,
       location: true,
+      qrToken: true,
       status: true,
       criticality: true,
       hourlyDowntimeCost: true,
@@ -273,6 +307,8 @@ export async function getMachineDetailById(
     model: machine.model,
     serialNumber: machine.serialNumber,
     location: machine.location,
+    qrToken: machine.qrToken,
+    qrVersionTag: getQrTokenVersionTag(machine.qrToken),
     status: machine.status,
     criticality: machine.criticality,
     hourlyDowntimeCost: decimalToNumber(machine.hourlyDowntimeCost),
@@ -286,4 +322,147 @@ export async function getMachineDetailById(
     maintenanceLogCount: machine._count.maintenanceLogs,
     activePlanCount: machine._count.maintenancePlans,
   };
+}
+
+/**
+ * `/m/[token]` QR okutma sayfası için makine özetini döner.
+ * `tenantDb` zorunlu olarak kullanıcının işletmesine göre filtreler; başka işletmeye
+ * ait bir token okutulduğunda `null` döner (bilgi sızıntısı olmaz).
+ */
+export async function getMachineByQrToken(
+  tenantDb: TenantDb,
+  rawToken: string
+): Promise<SerializedMachineQrScanSummary | null> {
+  const parsedToken = qrTokenSchema.safeParse(rawToken);
+  if (!parsedToken.success) {
+    return null;
+  }
+
+  const machine = await tenantDb.machine.findUnique({
+    where: { qrToken: parsedToken.data },
+    select: {
+      id: true,
+      code: true,
+      name: true,
+      brand: true,
+      model: true,
+      serialNumber: true,
+      location: true,
+      status: true,
+      criticality: true,
+      archivedAt: true,
+      _count: {
+        select: {
+          maintenanceLogs: true,
+          faults: {
+            where: {
+              status: { in: OPEN_FAULT_STATUSES },
+            },
+          },
+        },
+      },
+    },
+  });
+
+  if (!machine) {
+    return null;
+  }
+
+  return {
+    id: machine.id,
+    code: machine.code,
+    name: machine.name,
+    brand: machine.brand,
+    model: machine.model,
+    serialNumber: machine.serialNumber,
+    location: machine.location,
+    status: machine.status,
+    criticality: machine.criticality,
+    archivedAt: machine.archivedAt ? machine.archivedAt.toISOString() : null,
+    openFaultCount: machine._count.faults,
+    maintenanceLogCount: machine._count.maintenanceLogs,
+  };
+}
+
+const MAX_QR_LABELS_PER_REQUEST = 200;
+
+/**
+ * Yazdırılabilir A4 QR etiket sayfası için işletmenin makinelerini getirir.
+ */
+export async function getMachinesForQrLabels(
+  tenantDb: TenantDb,
+  singleMachineId?: string
+): Promise<SerializedMachineQrLabelItem[]> {
+  if (singleMachineId) {
+    const parsedId = machineIdSchema.safeParse(singleMachineId);
+    if (!parsedId.success) {
+      return [];
+    }
+
+    const single = await tenantDb.machine.findUnique({
+      where: { id: parsedId.data },
+      select: {
+        id: true,
+        code: true,
+        name: true,
+        brand: true,
+        model: true,
+        location: true,
+        qrToken: true,
+        status: true,
+        criticality: true,
+        archivedAt: true,
+      },
+    });
+
+    if (!single) {
+      return [];
+    }
+
+    return [
+      {
+        id: single.id,
+        code: single.code,
+        name: single.name,
+        brand: single.brand,
+        model: single.model,
+        location: single.location,
+        qrToken: single.qrToken,
+        status: single.status,
+        criticality: single.criticality,
+        archivedAt: single.archivedAt ? single.archivedAt.toISOString() : null,
+      },
+    ];
+  }
+
+  const rows = await tenantDb.machine.findMany({
+    where: { archivedAt: null },
+    orderBy: [{ code: "asc" }, { name: "asc" }],
+    take: MAX_QR_LABELS_PER_REQUEST,
+    select: {
+      id: true,
+      code: true,
+      name: true,
+      brand: true,
+      model: true,
+      location: true,
+      qrToken: true,
+      status: true,
+      criticality: true,
+      archivedAt: true,
+    },
+  });
+
+  return rows.map((row) => ({
+    id: row.id,
+    code: row.code,
+    name: row.name,
+    brand: row.brand,
+    model: row.model,
+    location: row.location,
+    qrToken: row.qrToken,
+    status: row.status,
+    criticality: row.criticality,
+    archivedAt: row.archivedAt ? row.archivedAt.toISOString() : null,
+  }));
 }

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { AuthShell } from "@/components/auth/auth-shell";
+import { FormAlert } from "@/components/auth/form-alert";
 import { LoginForm } from "@/components/auth/login-form";
 import { sanitizeRedirectPath } from "@/lib/validation/auth";
 import { getServerSession } from "@/server/session";
@@ -25,11 +26,21 @@ async function LoginContent({ searchParams }: LoginPageProps) {
     redirect(safeNext);
   }
 
+  const isFromMachineQr = safeNext.startsWith("/m/");
+
   return (
-    <LoginForm
-      nextPath={params.next ? safeNext : undefined}
-      resetSuccess={params.reset === "success"}
-    />
+    <div className="space-y-4">
+      {isFromMachineQr ? (
+        <FormAlert
+          variant="info"
+          message="Giriş yaptıktan sonra okuttuğunuz makine sayfasına otomatik olarak yönlendirileceksiniz."
+        />
+      ) : null}
+      <LoginForm
+        nextPath={params.next ? safeNext : undefined}
+        resetSuccess={params.reset === "success"}
+      />
+    </div>
   );
 }
 

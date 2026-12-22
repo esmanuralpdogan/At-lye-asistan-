@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -11,11 +12,13 @@ import {
   Clock,
   MapPin,
   Pencil,
+  Printer,
   ShieldAlert,
   TriangleAlert,
   Wrench,
 } from "lucide-react";
 import { MachineArchiveAction } from "@/components/machines/machine-archive-action";
+import { MachineQrCard } from "@/components/machines/machine-qr-card";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -35,6 +38,8 @@ import { MACHINE_CRITICALITY_DESCRIPTIONS } from "@/lib/domain-labels";
 import { formatCurrencyTry, formatDateTimeTr, formatDateTr } from "@/lib/format";
 import { isAdminRole } from "@/lib/roles";
 import { getMachineDetailById } from "@/server/machines";
+import { generateCachedQrSvg } from "@/server/qr-code";
+import { buildMachineQrPath, buildMachineQrUrl } from "@/server/qr-tokens";
 import { requireTenantSession } from "@/server/tenant-db";
 
 export const metadata: Metadata = {
@@ -73,6 +78,11 @@ async function MachineDetailContent({ params }: MachineDetailPageProps) {
   if (!machine) {
     notFound();
   }
+
+  const requestHeaders = await headers();
+  const qrPath = buildMachineQrPath(machine.qrToken);
+  const qrUrl = buildMachineQrUrl(machine.qrToken, requestHeaders);
+  const qrSvg = await generateCachedQrSvg(qrUrl, 512);
 
   const isArchived = machine.archivedAt !== null;
   const brandModel = [machine.brand, machine.model].filter(Boolean).join(" • ");
@@ -151,22 +161,31 @@ async function MachineDetailContent({ params }: MachineDetailPageProps) {
             </div>
           </div>
 
-          {isAdmin ? (
-            <div className="flex flex-wrap items-center gap-2.5">
-              <Button asChild variant="outline">
-                <Link href={`/panel/makineler/${machine.id}/duzenle`}>
-                  <Pencil aria-hidden="true" className="size-4" />
-                  <span>Düzenle</span>
-                </Link>
-              </Button>
-              <MachineArchiveAction
-                machineId={machine.id}
-                machineName={machine.name}
-                machineCode={machine.code}
-                isArchived={isArchived}
-              />
-            </div>
-          ) : null}
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Button asChild variant="secondary">
+              <Link href={`/panel/makineler/qr-etiketler?makine=${encodeURIComponent(machine.id)}`}>
+                <Printer aria-hidden="true" className="size-4" />
+                <span>QR Etiketi</span>
+              </Link>
+            </Button>
+
+            {isAdmin ? (
+              <>
+                <Button asChild variant="outline">
+                  <Link href={`/panel/makineler/${machine.id}/duzenle`}>
+                    <Pencil aria-hidden="true" className="size-4" />
+                    <span>Düzenle</span>
+                  </Link>
+                </Button>
+                <MachineArchiveAction
+                  machineId={machine.id}
+                  machineName={machine.name}
+                  machineCode={machine.code}
+                  isArchived={isArchived}
+                />
+              </>
+            ) : null}
+          </div>
         </div>
       </header>
 
@@ -309,44 +328,57 @@ async function MachineDetailContent({ params }: MachineDetailPageProps) {
           </CardContent>
         </Card>
 
-        <Card className="lg:col-span-5">
-          <CardHeader className="border-b border-border">
-            <div className="flex items-center gap-2 text-primary">
-              <Clock aria-hidden="true" className="size-5" />
-              <CardTitle>Arıza ve Bakım Geçmişi</CardTitle>
-            </div>
-            <CardDescription>
-              Bu makineye ait arıza, onarım ve periyodik bakım zaman çizelgesi.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid grid-cols-2 gap-3">
-              <div className="rounded-lg border border-border bg-surface-muted p-3">
-                <p className="text-xs font-medium text-foreground-muted">Toplam Arıza</p>
-                <p className="mt-1 font-mono text-lg font-semibold text-foreground">
-                  {machine.totalFaultCount}
-                </p>
-              </div>
-              <div className="rounded-lg border border-border bg-surface-muted p-3">
-                <p className="text-xs font-medium text-foreground-muted">Bakım İşlemi</p>
-                <p className="mt-1 font-mono text-lg font-semibold text-foreground">
-                  {machine.maintenanceLogCount}
-                </p>
-              </div>
-            </div>
+        <div className="space-y-6 lg:col-span-5">
+          <MachineQrCard
+            machineId={machine.id}
+            machineName={machine.name}
+            machineCode={machine.code}
+            qrPath={qrPath}
+            qrUrl={qrUrl}
+            qrSvgDataUrl={qrSvg.dataUrl}
+            qrVersionTag={machine.qrVersionTag}
+            isAdmin={isAdmin}
+          />
 
-            <EmptyState
-              icon={ShieldAlert}
-              title="Detaylı geçmiş modülü hazırlanıyor"
-              description={
-                machine.totalFaultCount > 0 || machine.maintenanceLogCount > 0
-                  ? `Bu makineye bağlı ${machine.totalFaultCount} arıza ve ${machine.maintenanceLogCount} bakım kaydı bulunuyor. Ayrıntılı zaman çizelgesi, QR etiket akışı ve arıza yönetimi sonraki fazlarda bu karta eklenecektir.`
-                  : "Makineye ait arıza bildirimleri, teknisyen onarım kayıtları ve periyodik bakım geçmişi sonraki fazlarda bu alanda listelenecektir."
-              }
-              className="py-8"
-            />
-          </CardContent>
-        </Card>
+          <Card>
+            <CardHeader className="border-b border-border">
+              <div className="flex items-center gap-2 text-primary">
+                <Clock aria-hidden="true" className="size-5" />
+                <CardTitle>Arıza ve Bakım Geçmişi</CardTitle>
+              </div>
+              <CardDescription>
+                Bu makineye ait arıza, onarım ve periyodik bakım zaman çizelgesi.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid grid-cols-2 gap-3">
+                <div className="rounded-lg border border-border bg-surface-muted p-3">
+                  <p className="text-xs font-medium text-foreground-muted">Toplam Arıza</p>
+                  <p className="mt-1 font-mono text-lg font-semibold text-foreground">
+                    {machine.totalFaultCount}
+                  </p>
+                </div>
+                <div className="rounded-lg border border-border bg-surface-muted p-3">
+                  <p className="text-xs font-medium text-foreground-muted">Bakım İşlemi</p>
+                  <p className="mt-1 font-mono text-lg font-semibold text-foreground">
+                    {machine.maintenanceLogCount}
+                  </p>
+                </div>
+              </div>
+
+              <EmptyState
+                icon={ShieldAlert}
+                title="Detaylı geçmiş modülü hazırlanıyor"
+                description={
+                  machine.totalFaultCount > 0 || machine.maintenanceLogCount > 0
+                    ? `Bu makineye bağlı ${machine.totalFaultCount} arıza ve ${machine.maintenanceLogCount} bakım kaydı bulunuyor. Ayrıntılı zaman çizelgesi ve arıza yönetimi sonraki fazlarda bu karta eklenecektir.`
+                    : "Makineye ait arıza bildirimleri, teknisyen onarım kayıtları ve periyodik bakım geçmişi sonraki fazlarda bu alanda listelenecektir."
+                }
+                className="py-8"
+              />
+            </CardContent>
+          </Card>
+        </div>
       </div>
     </div>
   );

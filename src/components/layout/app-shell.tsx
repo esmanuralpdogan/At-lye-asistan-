@@ -58,11 +58,11 @@ export function AppShell({
   const visibleItems = navItems ?? getNavItemsForRole(user.role);
 
   return (
-    <div className="flex min-h-dvh flex-1 flex-col bg-surface-muted md:flex-row">
+    <div className="flex min-h-dvh flex-1 flex-col bg-surface-muted md:flex-row print:block print:min-h-0 print:bg-white">
       {/* Klavye kullanıcıları için doğrudan ana içeriğe atlama bağlantısı */}
       <a
         href="#ana-icerik"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:inline-flex focus:min-h-11 focus:items-center focus:rounded-lg focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-primary-foreground focus:shadow-md"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:inline-flex focus:min-h-11 focus:items-center focus:rounded-lg focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-primary-foreground focus:shadow-md print:hidden"
       >
         Ana içeriğe geç
       </a>
@@ -70,7 +70,7 @@ export function AppShell({
       {/* Masaüstü Sabit Yan Menü */}
       <aside
         aria-label="Yan gezinme paneli"
-        className="hidden md:sticky md:top-0 md:flex md:h-dvh md:w-68 md:shrink-0 md:flex-col md:border-r md:border-sidebar-border md:bg-sidebar md:text-sidebar-foreground"
+        className="hidden md:sticky md:top-0 md:flex md:h-dvh md:w-68 md:shrink-0 md:flex-col md:border-r md:border-sidebar-border md:bg-sidebar md:text-sidebar-foreground print:hidden"
       >
         <div className="flex items-center gap-3 border-b border-sidebar-border px-5 py-4">
           <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
@@ -134,7 +134,7 @@ export function AppShell({
       {/* Sağ Ana Sütun */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Mobil Üst Başlık Çubuğu */}
-        <header className="sticky top-0 z-30 flex min-h-16 items-center justify-between gap-3 border-b border-border bg-surface/95 px-4 py-2.5 backdrop-blur-xs md:hidden">
+        <header className="sticky top-0 z-30 flex min-h-16 items-center justify-between gap-3 border-b border-border bg-surface/95 px-4 py-2.5 backdrop-blur-xs md:hidden print:hidden">
           <Link href="/panel" className="flex min-h-11 min-w-0 items-center gap-2.5">
             <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
               <Wrench aria-hidden="true" className="size-4" />
@@ -159,7 +159,7 @@ export function AppShell({
         <main
           id="ana-icerik"
           tabIndex={-1}
-          className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 py-6 pb-24 outline-none sm:px-6 md:px-8 md:py-8 md:pb-10"
+          className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 py-6 pb-24 outline-none sm:px-6 md:px-8 md:py-8 md:pb-10 print:m-0 print:block print:max-w-none print:p-0"
         >
           {children}
         </main>
@@ -168,7 +168,7 @@ export function AppShell({
       {/* Mobil Alt Gezinme Çubuğu */}
       <nav
         aria-label="Mobil alt menü"
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface/95 px-2 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] backdrop-blur-xs md:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface/95 px-2 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] backdrop-blur-xs md:hidden print:hidden"
       >
         <ul
           className="mx-auto grid max-w-md gap-1"

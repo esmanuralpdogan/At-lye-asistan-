@@ -1,4 +1,5 @@
 import "dotenv/config";
+import { randomBytes } from "node:crypto";
 import { hashPassword } from "better-auth/crypto";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";
@@ -146,7 +147,11 @@ async function main() {
       },
     });
 
-    // 3. Demo makineler (5 makine)
+    // 3. Demo makineler (5 makine - tahmin edilemez kriptografik qrToken ile)
+    const generateQrToken = () => randomBytes(24).toString("base64url");
+    const isStrongQrToken = (token: string) =>
+      token.length >= 32 && /^[A-Za-z0-9_-]+$/.test(token) && !token.startsWith("qr-");
+
     const machineDefinitions = [
       {
         code: "CNC-01",
@@ -155,7 +160,6 @@ async function main() {
         model: "VCN-530C",
         serialNumber: "MZ-2022-0104",
         location: "Hat A - Bölüm 1",
-        qrToken: "qr-bartin-cnc-01",
         status: MachineStatus.FAULTY,
         criticality: MachineCriticality.CRITICAL,
         hourlyDowntimeCost: 1800.0,
@@ -168,7 +172,6 @@ async function main() {
         model: "GS-260Y",
         serialNumber: "GW-2021-0482",
         location: "Hat A - Bölüm 2",
-        qrToken: "qr-bartin-trn-02",
         status: MachineStatus.ACTIVE,
         criticality: MachineCriticality.HIGH,
         hourlyDowntimeCost: 1400.0,
@@ -181,7 +184,6 @@ async function main() {
         model: "DRN-100H",
         serialNumber: "DR-2020-0891",
         location: "Hat B - Pres Alanı",
-        qrToken: "qr-bartin-prs-03",
         status: MachineStatus.IN_MAINTENANCE,
         criticality: MachineCriticality.HIGH,
         hourlyDowntimeCost: 1100.0,
@@ -194,7 +196,6 @@ async function main() {
         model: "HD-F 3015",
         serialNumber: "DZ-2023-0217",
         location: "Hat B - Kesim Alanı",
-        qrToken: "qr-bartin-lzr-04",
         status: MachineStatus.ACTIVE,
         criticality: MachineCriticality.CRITICAL,
         hourlyDowntimeCost: 2200.0,
@@ -207,7 +208,6 @@ async function main() {
         model: "TIDY 20",
         serialNumber: "DK-2019-1156",
         location: "Yardımcı Tesis Odası",
-        qrToken: "qr-bartin-kmp-05",
         status: MachineStatus.ACTIVE,
         criticality: MachineCriticality.MEDIUM,
         hourlyDowntimeCost: 950.0,
@@ -217,6 +217,16 @@ async function main() {
 
     const machines = [];
     for (const def of machineDefinitions) {
+      const existingMachine = await prisma.machine.findUnique({
+        where: {
+          organizationId_code: {
+            organizationId: organization.id,
+            code: def.code,
+          },
+        },
+        select: { id: true, qrToken: true },
+      });
+
       const machine = await prisma.machine.upsert({
         where: {
           organizationId_code: {
@@ -234,10 +244,14 @@ async function main() {
           criticality: def.criticality,
           hourlyDowntimeCost: def.hourlyDowntimeCost,
           installedAt: def.installedAt,
+          ...(existingMachine && !isStrongQrToken(existingMachine.qrToken)
+            ? { qrToken: generateQrToken() }
+            : {}),
         },
         create: {
           organizationId: organization.id,
           ...def,
+          qrToken: generateQrToken(),
         },
       });
       machines.push(machine);

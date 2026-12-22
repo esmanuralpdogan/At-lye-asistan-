@@ -8,6 +8,7 @@ import {
   type MachineFormRawValues,
 } from "@/lib/validation/machines";
 import { AuthorizationError } from "@/server/authorization";
+import { generateMachineQrToken } from "@/server/qr-tokens";
 import { checkRateLimit } from "@/server/rate-limit";
 import { assertRoleWithTenantDb } from "@/server/tenant-db";
 
@@ -56,6 +57,7 @@ function isUniqueConstraintError(error: unknown): boolean {
 
 function revalidateMachinePaths(machineId?: string): void {
   revalidatePath("/panel/makineler");
+  revalidatePath("/panel/makineler/qr-etiketler");
   revalidatePath("/panel");
   if (machineId) {
     revalidatePath(`/panel/makineler/${machineId}`);
@@ -141,6 +143,7 @@ export async function createMachineAction(
         brand: data.brand,
         model: data.model,
         location: data.location,
+        qrToken: generateMachineQrToken(),
         installedAt: data.installedAt,
         criticality: data.criticality,
         status: data.status,
@@ -289,6 +292,7 @@ export async function updateMachineAction(
         brand: data.brand,
         model: data.model,
         location: data.location,
+        qrToken: generateMachineQrToken(),
         installedAt: data.installedAt,
         criticality: data.criticality,
         status: data.status,
@@ -476,6 +480,76 @@ export async function restoreMachineAction(rawMachineId: string): Promise<Machin
     return {
       status: "error",
       message: "Makine arşivden geri alınırken bir hata oluştu. Lütfen tekrar deneyin.",
+    };
+  }
+}
+
+export async function regenerateMachineQrTokenAction(
+  rawMachineId: string
+): Promise<MachineMutationResult> {
+  let session;
+  let tenantDb;
+  try {
+    ({ session, tenantDb } = await assertRoleWithTenantDb(UserRole.ADMIN));
+  } catch (error) {
+    if (error instanceof AuthorizationError) {
+      return { status: "error", message: error.message };
+    }
+    return { status: "error", message: "Yetki doğrulanamadı." };
+  }
+
+  const parsedId = machineIdSchema.safeParse(rawMachineId);
+  if (!parsedId.success) {
+    return { status: "error", message: "Geçersiz makine kimliği." };
+  }
+
+  const rateCheck = checkRateLimit(`machine-qr-rotate:${session.user.organizationId}:${session.user.id}`, {
+    max: 30,
+    windowMs: 15 * 60 * 1000,
+  });
+
+  if (!rateCheck.allowed) {
+    return {
+      status: "error",
+      message: "Kısa sürede çok fazla QR yenileme işlemi yapıldı. Lütfen birkaç dakika bekleyin.",
+    };
+  }
+
+  try {
+    const target = await tenantDb.machine.findUnique({
+      where: { id: parsedId.data },
+      select: {
+        id: true,
+        name: true,
+        code: true,
+      },
+    });
+
+    if (!target) {
+      return { status: "error", message: "Makine işletmenizde bulunamadı." };
+    }
+
+    const nextQrToken = generateMachineQrToken();
+
+    await tenantDb.machine.update({
+      where: { id: target.id },
+      data: { qrToken: nextQrToken },
+    });
+
+    revalidateMachinePaths(target.id);
+
+    return {
+      status: "success",
+      message: `${target.name} (${target.code}) için yeni QR kodu üretildi. Eski etiket artık geçersizdir; yeni etiketi yazdırıp yapıştırın.`,
+    };
+  } catch (error) {
+    console.error(
+      "QR token yenileme sırasında beklenmeyen hata:",
+      error instanceof Error ? error.name : "UnknownError"
+    );
+    return {
+      status: "error",
+      message: "QR kodu yenilenirken bir hata oluştu. Lütfen tekrar deneyin.",
     };
   }
 }

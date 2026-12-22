@@ -77,6 +77,12 @@
 
   /* Erişilebilir minimum dokunma alanı (44x44px) */
   --touch-target-min: 2.75rem;
+
+  /* Baskı ve QR etiket kağıdı yüzeyleri (her iki temada yüksek kontrastlı beyaz kağıt) */
+  --paper: #ffffff;
+  --paper-ink: #0f172a;
+  --paper-ink-muted: #475569;
+  --paper-border: #cbd5e1;
 }
 
 :root.dark,

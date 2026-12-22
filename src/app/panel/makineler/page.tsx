@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { ArrowLeft, Plus } from "lucide-react";
+import { ArrowLeft, Plus, Printer } from "lucide-react";
 import { MachineFilters } from "@/components/machines/machine-filters";
 import { MachineList } from "@/components/machines/machine-list";
 import { Button } from "@/components/ui/button";
@@ -110,14 +110,25 @@ async function MachinesInventoryContent({ searchParams }: MachinesPageProps) {
             </p>
           </div>
 
-          {isAdmin ? (
-            <Button asChild size="lg" className="w-full shrink-0 sm:w-auto">
-              <Link href="/panel/makineler/yeni">
-                <Plus aria-hidden="true" className="size-4" />
-                <span>Yeni Makine Ekle</span>
-              </Link>
-            </Button>
-          ) : null}
+          <div className="flex w-full shrink-0 flex-col gap-2.5 sm:w-auto sm:flex-row">
+            {data.summary.activeTotal > 0 ? (
+              <Button asChild variant="outline" size="lg" className="w-full sm:w-auto">
+                <Link href="/panel/makineler/qr-etiketler">
+                  <Printer aria-hidden="true" className="size-4" />
+                  <span>QR Etiketleri Yazdır</span>
+                </Link>
+              </Button>
+            ) : null}
+
+            {isAdmin ? (
+              <Button asChild size="lg" className="w-full sm:w-auto">
+                <Link href="/panel/makineler/yeni">
+                  <Plus aria-hidden="true" className="size-4" />
+                  <span>Yeni Makine Ekle</span>
+                </Link>
+              </Button>
+            ) : null}
+          </div>
         </div>
 
         <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">

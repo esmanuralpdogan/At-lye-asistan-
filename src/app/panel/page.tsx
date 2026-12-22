@@ -1,8 +1,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { LogoutButton } from "@/components/auth/logout-button";
+import { Building2, Palette, ShieldCheck, Users } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { RoleBadge } from "@/components/ui/role-badge";
+import { Skeleton } from "@/components/ui/skeleton";
 import { isAdminRole, USER_ROLE_DESCRIPTIONS } from "@/lib/roles";
 import { requireTenantSession } from "@/server/tenant-db";
 
@@ -10,6 +20,18 @@ export const metadata: Metadata = {
   title: "Panel",
   description: "Atölye Asistanı korumalı çalışma alanı.",
 };
+
+function PanelPageSkeleton() {
+  return (
+    <div className="space-y-6">
+      <Skeleton className="h-24 w-full rounded-xl" />
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <Skeleton className="h-44 w-full rounded-xl" />
+        <Skeleton className="h-44 w-full rounded-xl" />
+      </div>
+    </div>
+  );
+}
 
 async function ProtectedPanelContent() {
   const { session, tenantDb } = await requireTenantSession("/panel");
@@ -21,91 +43,118 @@ async function ProtectedPanelContent() {
   ]);
 
   return (
-    <main className="w-full max-w-3xl rounded-xl border border-border bg-surface p-6 shadow-sm sm:p-8">
-      <div className="flex flex-col gap-4 border-b border-border pb-6 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <p className="text-sm font-semibold text-primary">Atölye Asistanı</p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-foreground">
-            Hoş geldiniz, {session.user.fullName}
-          </h1>
-          <p className="mt-1 text-sm text-foreground-muted">
-            Oturumunuz ve işletme erişiminiz sunucuda doğrulandı.
-          </p>
-        </div>
-        <LogoutButton />
+    <div className="space-y-6">
+      <header className="rounded-xl border border-border bg-surface p-6 shadow-xs">
+        <p className="text-sm font-semibold text-primary">Atölye Asistanı</p>
+        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+          Hoş geldiniz, {session.user.fullName}
+        </h1>
+        <p className="mt-2 max-w-prose text-sm leading-6 text-foreground-muted">
+          Oturumunuz ve işletme erişiminiz sunucuda doğrulandı. Sol menüden veya mobilde alt
+          gezinme çubuğundan çalışma alanları arasında geçiş yapabilirsiniz.
+        </p>
+      </header>
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <div className="flex items-center gap-2 text-primary">
+              <Building2 aria-hidden="true" className="size-5" />
+              <CardTitle>İşletme Özeti</CardTitle>
+            </div>
+            <CardDescription>{session.organization.name}</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            {session.organization.sector ? (
+              <p className="text-sm text-foreground-muted">
+                Sektör: <strong className="text-foreground">{session.organization.sector}</strong>
+              </p>
+            ) : null}
+            <p className="text-sm text-foreground-muted">
+              Kayıtlı makine sayısı:{" "}
+              <strong className="font-mono text-base text-foreground">{machineCount}</strong>
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <div className="flex items-center gap-2 text-primary">
+              <ShieldCheck aria-hidden="true" className="size-5" />
+              <CardTitle>Rol ve Hesap</CardTitle>
+            </div>
+            <CardDescription>{session.user.email}</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <div>
+              <RoleBadge role={session.user.role} />
+            </div>
+            <p className="text-sm leading-6 text-foreground-muted">
+              {USER_ROLE_DESCRIPTIONS[session.user.role]}
+            </p>
+          </CardContent>
+        </Card>
       </div>
 
-      <dl className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <div className="rounded-lg border border-border bg-surface-muted p-4">
-          <dt className="text-xs font-medium uppercase tracking-wide text-foreground-muted">
-            İşletme
-          </dt>
-          <dd className="mt-1 text-base font-semibold text-foreground">
-            {session.organization.name}
-          </dd>
-          {session.organization.sector ? (
-            <dd className="mt-0.5 text-sm text-foreground-muted">{session.organization.sector}</dd>
-          ) : null}
-          <dd className="mt-2 text-xs text-foreground-muted">
-            Kayıtlı makine sayısı: <strong className="text-foreground">{machineCount}</strong>
-          </dd>
-        </div>
-
-        <div className="rounded-lg border border-border bg-surface-muted p-4">
-          <dt className="text-xs font-medium uppercase tracking-wide text-foreground-muted">
-            Rol ve Hesap
-          </dt>
-          <dd className="mt-1.5">
-            <RoleBadge role={session.user.role} />
-          </dd>
-          <dd className="mt-2 text-sm text-foreground-muted">{session.user.email}</dd>
-          <dd className="mt-1 text-xs leading-5 text-foreground-muted">
-            {USER_ROLE_DESCRIPTIONS[session.user.role]}
-          </dd>
-        </div>
-      </dl>
-
       {canManageUsers ? (
-        <section
-          aria-labelledby="admin-actions-heading"
-          className="mt-6 rounded-xl border border-primary/25 bg-primary/5 p-5"
-        >
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <h2 id="admin-actions-heading" className="text-base font-semibold text-foreground">
-                Yönetici İşlemleri
-              </h2>
-              <p className="mt-1 text-sm text-foreground-muted">
-                İşletmenizde şu anda{" "}
-                <strong className="text-foreground">{activeUserCount} aktif kullanıcı</strong>{" "}
-                bulunuyor. Yeni çalışan davet edebilir, rolleri güncelleyebilirsiniz.
-              </p>
+        <Card className="border-primary/30 bg-primary/5">
+          <CardHeader>
+            <div className="flex items-center gap-2 text-primary">
+              <Users aria-hidden="true" className="size-5" />
+              <CardTitle>Yönetici İşlemleri</CardTitle>
             </div>
-            <Link
-              href="/panel/kullanicilar"
-              className="inline-flex min-h-12 shrink-0 items-center justify-center rounded-lg bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90"
-            >
-              Kullanıcı Yönetimi
-            </Link>
-          </div>
-        </section>
-      ) : null}
-    </main>
+            <CardDescription>
+              İşletmenizde şu anda{" "}
+              <strong className="text-foreground">{activeUserCount} aktif kullanıcı</strong>{" "}
+              bulunuyor. Yeni çalışan davet edebilir, rolleri ve hesap erişimlerini
+              yönetebilirsiniz.
+            </CardDescription>
+          </CardHeader>
+          <CardFooter className="bg-transparent">
+            <Button asChild size="lg">
+              <Link href="/panel/kullanicilar">
+                <Users aria-hidden="true" className="size-4" />
+                <span>Kullanıcı Yönetimi</span>
+              </Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link href="/tasarim-sistemi">
+                <Palette aria-hidden="true" className="size-4" />
+                <span>Tasarım Sistemi Önizlemesi</span>
+              </Link>
+            </Button>
+          </CardFooter>
+        </Card>
+      ) : (
+        <Card>
+          <CardHeader>
+            <div className="flex items-center gap-2 text-primary">
+              <Palette aria-hidden="true" className="size-5" />
+              <CardTitle>Tasarım Sistemi ve Bileşenler</CardTitle>
+            </div>
+            <CardDescription>
+              Platformun ortak bileşenlerini, durum rozetlerini ve açık/koyu tema görünümünü örnek
+              sayfada inceleyebilirsiniz.
+            </CardDescription>
+          </CardHeader>
+          <CardFooter>
+            <Button asChild variant="outline">
+              <Link href="/tasarim-sistemi">
+                <Palette aria-hidden="true" className="size-4" />
+                <span>Tasarım Sistemini Aç</span>
+              </Link>
+            </Button>
+          </CardFooter>
+        </Card>
+      )}
+    </div>
   );
 }
 
 export default function PanelPage() {
   return (
-    <div className="flex flex-1 flex-col items-center justify-center bg-surface-muted px-4 py-8 sm:px-6 sm:py-12">
-      <Suspense
-        fallback={
-          <div className="w-full max-w-3xl rounded-xl border border-border bg-surface p-6 sm:p-8">
-            <p className="text-sm text-foreground-muted">Oturum doğrulanıyor...</p>
-          </div>
-        }
-      >
-        <ProtectedPanelContent />
-      </Suspense>
-    </div>
+    <Suspense fallback={<PanelPageSkeleton />}>
+      <ProtectedPanelContent />
+    </Suspense>
   );
 }

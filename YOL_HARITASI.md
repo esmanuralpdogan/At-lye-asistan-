@@ -19,7 +19,7 @@ Büyük (major) sürümler sabittir. Tam sürüm numaraları Faz 1 sonunda `npm 
 | Arayüz | React | 19.x | 19.3.1 |
 | Dil | TypeScript (strict) | 5.x | 5.9.3 |
 | Stil | Tailwind CSS | 4.x | 4.3.3 |
-| Bileşenler | shadcn/ui | güncel CLI | |
+| Bileşenler | shadcn/ui | güncel CLI | shadcn 4.24.1 (radix-nova) |
 | Veritabanı | PostgreSQL | 17.x | 17.12 |
 | ORM | Prisma | 7.x | 7.10.1 |
 | Doğrulama | Zod | 4.x | 4.6.7 |
@@ -47,7 +47,7 @@ Ayrıntılar `.cursor/rules/` klasöründeki kural dosyalarındadır. Her fazın
 | 2 | [Veritabanı şeması (PostgreSQL + Prisma)](yol-haritasi/faz-2.md) | [x] |
 | 3 | [Kimlik doğrulama](yol-haritasi/faz-3.md) | [x] |
 | 4 | [Roller ve çok kiracılı veri izolasyonu](yol-haritasi/faz-4.md) | [x] |
-| 5 | [Tasarım sistemi ve ana yerleşim](yol-haritasi/faz-5.md) | [ ] |
+| 5 | [Tasarım sistemi ve ana yerleşim](yol-haritasi/faz-5.md) | [x] |
 | 6 | [Makine envanteri](yol-haritasi/faz-6.md) | [ ] |
 | 7 | [QR kod üretimi ve okutma akışı](yol-haritasi/faz-7.md) | [ ] |
 | 8 | [Arıza bildirimi (form + fotoğraf)](yol-haritasi/faz-8.md) | [ ] |

@@ -1,0 +1,53 @@
+import { UserRole } from "@/generated/prisma/enums";
+
+export type NavIconKey = "dashboard" | "users" | "palette";
+
+export type NavItem = {
+  href: string;
+  label: string;
+  shortLabel: string;
+  icon: NavIconKey;
+  /** Tanımlıysa yalnızca bu roller görebilir; tanımlı değilse tüm roller görebilir. */
+  roles?: ReadonlyArray<UserRole>;
+  /** Tam eşleşme gerekiyorsa true (ör. /panel alt sayfalarda aktif görünmesin). */
+  exact?: boolean;
+};
+
+/**
+ * Uygulamanın ana gezinme öğeleri.
+ * Not: Yeni modüller (Makineler, Arızalar, Bakım) ilgili fazlarda buraya eklenir;
+ * kırık/henüz olmayan rotalar menüde gösterilmez.
+ */
+export const APP_NAV_ITEMS: ReadonlyArray<NavItem> = [
+  {
+    href: "/panel",
+    label: "Özet Panel",
+    shortLabel: "Özet",
+    icon: "dashboard",
+    exact: true,
+  },
+  {
+    href: "/panel/kullanicilar",
+    label: "Kullanıcılar",
+    shortLabel: "Ekip",
+    icon: "users",
+    roles: [UserRole.ADMIN],
+  },
+  {
+    href: "/tasarim-sistemi",
+    label: "Tasarım Sistemi",
+    shortLabel: "Tasarım",
+    icon: "palette",
+  },
+];
+
+export function getNavItemsForRole(role: UserRole): NavItem[] {
+  return APP_NAV_ITEMS.filter((item) => !item.roles || item.roles.includes(role));
+}
+
+export function isNavItemActive(pathname: string, item: NavItem): boolean {
+  if (item.exact) {
+    return pathname === item.href;
+  }
+  return pathname === item.href || pathname.startsWith(`${item.href}/`);
+}

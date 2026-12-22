@@ -1,26 +1,52 @@
 "use client";
 
+import { LogOut } from "lucide-react";
 import { useFormStatus } from "react-dom";
+import { Button } from "@/components/ui/button";
 import { logoutAction } from "@/server/actions/auth";
+import { cn } from "@/lib/utils";
 
-function SubmitLogoutButton() {
+type LogoutButtonProps = {
+  compact?: boolean;
+  className?: string;
+};
+
+function SubmitLogoutButton({ compact, className }: LogoutButtonProps) {
   const { pending } = useFormStatus();
 
+  if (compact) {
+    return (
+      <Button
+        type="submit"
+        variant="outline"
+        size="icon"
+        disabled={pending}
+        aria-label={pending ? "Çıkış yapılıyor" : "Çıkış yap"}
+        title="Çıkış Yap"
+        className={className}
+      >
+        <LogOut aria-hidden="true" className="size-4" />
+      </Button>
+    );
+  }
+
   return (
-    <button
+    <Button
       type="submit"
+      variant="outline"
       disabled={pending}
-      className="inline-flex min-h-11 items-center justify-center rounded-lg border border-border bg-surface px-4 py-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-60"
+      className={cn("w-full justify-center", className)}
     >
-      {pending ? "Çıkış yapılıyor..." : "Çıkış Yap"}
-    </button>
+      <LogOut aria-hidden="true" className="size-4" />
+      <span>{pending ? "Çıkış yapılıyor..." : "Çıkış Yap"}</span>
+    </Button>
   );
 }
 
-export function LogoutButton() {
+export function LogoutButton({ compact = false, className }: LogoutButtonProps) {
   return (
     <form action={logoutAction}>
-      <SubmitLogoutButton />
+      <SubmitLogoutButton compact={compact} className={className} />
     </form>
   );
 }

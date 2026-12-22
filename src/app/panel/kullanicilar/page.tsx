@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { ArrowLeft } from "lucide-react";
 import { UserRole } from "@/generated/prisma/enums";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { InviteUserForm } from "@/components/users/invite-user-form";
 import {
   PendingInvitationsList,
@@ -33,6 +36,16 @@ function parsePageNumber(rawPage: string | undefined): number {
     return 1;
   }
   return parsed;
+}
+
+function UsersPageSkeleton() {
+  return (
+    <div className="space-y-6">
+      <Skeleton className="h-32 w-full rounded-xl" />
+      <Skeleton className="h-44 w-full rounded-xl" />
+      <Skeleton className="h-64 w-full rounded-xl" />
+    </div>
+  );
 }
 
 async function UsersManagementContent({ searchParams }: UsersPageProps) {
@@ -110,14 +123,14 @@ async function UsersManagementContent({ searchParams }: UsersPageProps) {
   }));
 
   return (
-    <main className="mx-auto w-full max-w-5xl space-y-6">
-      <header className="flex flex-col gap-4 rounded-xl border border-border bg-surface p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-6">
+    <div className="space-y-6">
+      <header className="flex flex-col gap-4 rounded-xl border border-border bg-surface p-5 shadow-xs sm:flex-row sm:items-center sm:justify-between sm:p-6">
         <div>
           <Link
             href="/panel"
             className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-primary hover:underline"
           >
-            <span aria-hidden="true">←</span>
+            <ArrowLeft aria-hidden="true" className="size-4" />
             <span>Panele Dön</span>
           </Link>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight text-foreground">
@@ -131,15 +144,19 @@ async function UsersManagementContent({ searchParams }: UsersPageProps) {
         <dl className="grid grid-cols-3 gap-3 sm:min-w-72">
           <div className="rounded-lg border border-border bg-surface-muted px-3.5 py-2.5 text-center">
             <dt className="text-xs font-medium text-foreground-muted">Toplam</dt>
-            <dd className="mt-0.5 text-lg font-semibold text-foreground">{totalUsersCount}</dd>
+            <dd className="mt-0.5 font-mono text-lg font-semibold text-foreground">
+              {totalUsersCount}
+            </dd>
           </div>
           <div className="rounded-lg border border-border bg-surface-muted px-3.5 py-2.5 text-center">
             <dt className="text-xs font-medium text-foreground-muted">Aktif</dt>
-            <dd className="mt-0.5 text-lg font-semibold text-status-success">{activeUsersCount}</dd>
+            <dd className="mt-0.5 font-mono text-lg font-semibold text-status-success">
+              {activeUsersCount}
+            </dd>
           </div>
           <div className="rounded-lg border border-border bg-surface-muted px-3.5 py-2.5 text-center">
             <dt className="text-xs font-medium text-foreground-muted">Davet</dt>
-            <dd className="mt-0.5 text-lg font-semibold text-primary">
+            <dd className="mt-0.5 font-mono text-lg font-semibold text-primary">
               {serializedInvitations.length}
             </dd>
           </div>
@@ -153,49 +170,35 @@ async function UsersManagementContent({ searchParams }: UsersPageProps) {
       {totalPages > 1 ? (
         <nav
           aria-label="Kullanıcı listesi sayfalama"
-          className="flex items-center justify-between rounded-xl border border-border bg-surface px-4 py-3 shadow-sm"
+          className="flex items-center justify-between rounded-xl border border-border bg-surface px-4 py-3 shadow-xs"
         >
           <p className="text-sm text-foreground-muted">
             Sayfa {currentPage} / {totalPages}
           </p>
           <div className="flex items-center gap-2">
             {currentPage > 1 ? (
-              <Link
-                href={`/panel/kullanicilar?sayfa=${currentPage - 1}`}
-                className="inline-flex min-h-11 items-center justify-center rounded-lg border border-border bg-surface px-4 py-2 text-sm font-semibold text-foreground hover:bg-surface-muted"
-              >
-                Önceki
-              </Link>
+              <Button asChild variant="outline">
+                <Link href={`/panel/kullanicilar?sayfa=${currentPage - 1}`}>Önceki</Link>
+              </Button>
             ) : null}
             {currentPage < totalPages ? (
-              <Link
-                href={`/panel/kullanicilar?sayfa=${currentPage + 1}`}
-                className="inline-flex min-h-11 items-center justify-center rounded-lg border border-border bg-surface px-4 py-2 text-sm font-semibold text-foreground hover:bg-surface-muted"
-              >
-                Sonraki
-              </Link>
+              <Button asChild variant="outline">
+                <Link href={`/panel/kullanicilar?sayfa=${currentPage + 1}`}>Sonraki</Link>
+              </Button>
             ) : null}
           </div>
         </nav>
       ) : null}
 
       <PendingInvitationsList invitations={serializedInvitations} />
-    </main>
+    </div>
   );
 }
 
 export default function UsersManagementPage(props: UsersPageProps) {
   return (
-    <div className="flex flex-1 flex-col bg-surface-muted px-4 py-6 sm:px-6 sm:py-10">
-      <Suspense
-        fallback={
-          <div className="mx-auto w-full max-w-5xl rounded-xl border border-border bg-surface p-6 shadow-sm">
-            <p className="text-sm text-foreground-muted">Kullanıcı bilgileri yükleniyor...</p>
-          </div>
-        }
-      >
-        <UsersManagementContent {...props} />
-      </Suspense>
-    </div>
+    <Suspense fallback={<UsersPageSkeleton />}>
+      <UsersManagementContent {...props} />
+    </Suspense>
   );
 }

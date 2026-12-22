@@ -1,7 +1,7 @@
 # Atölye Asistanı: KOBİ'ler için Yapay Zekâ Destekli Arıza Takip Platformu
 
 T.C. Bartın Üniversitesi, Bartın Meslek Yüksekokulu, Elektronik ve Otomasyon Bölümü
-Yapay Zekâ Operatörlüğü / Robotik ve Yapay Zekâ Programı
+Yapay Zekâ Operatörlüğü Programı
 2026 – 2027 Eğitim-Öğretim Yılı, Final Proje Dosyası
 
 | Proje Künye Alanı | Proje Bilgileri |

@@ -7,9 +7,9 @@ import {
   CheckCircle2,
   CircleAlert,
   CircleHelp,
-  Clock,
   Minus,
   PauseCircle,
+  Search,
   ShieldAlert,
   ShieldCheck,
   TriangleAlert,
@@ -48,8 +48,8 @@ const FAULT_PRIORITY_META: Record<FaultPriority, BadgeMeta> = {
 
 const FAULT_STATUS_META: Record<FaultStatus, BadgeMeta> = {
   [FaultStatus.OPEN]: { variant: "danger", Icon: CircleAlert },
+  [FaultStatus.INVESTIGATING]: { variant: "info", Icon: Search },
   [FaultStatus.IN_PROGRESS]: { variant: "warning", Icon: Wrench },
-  [FaultStatus.WAITING_PART]: { variant: "info", Icon: Clock },
   [FaultStatus.RESOLVED]: { variant: "success", Icon: CheckCircle2 },
   [FaultStatus.CLOSED]: { variant: "neutral", Icon: Archive },
 };

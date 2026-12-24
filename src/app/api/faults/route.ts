@@ -210,6 +210,15 @@ export async function POST(request: NextRequest) {
         status: FaultStatus.OPEN,
         machineStopped: data.machineStopped,
         startedAt: data.startedAt,
+        statusHistory: {
+          create: {
+            organizationId,
+            changedById: session.user.id,
+            fromStatus: null,
+            toStatus: FaultStatus.OPEN,
+            note: "Arıza bildirimi oluşturuldu.",
+          },
+        },
         media:
           processedImages.length > 0
             ? {

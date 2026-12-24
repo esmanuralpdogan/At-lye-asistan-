@@ -1,7 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { Building2, Cog, Palette, Plus, ShieldCheck, TriangleAlert, Users } from "lucide-react";
+import {
+  Building2,
+  ClipboardCheck,
+  Cog,
+  Palette,
+  Plus,
+  ShieldCheck,
+  TriangleAlert,
+  Users,
+} from "lucide-react";
 import { FaultStatus } from "@/generated/prisma/enums";
 import { Button } from "@/components/ui/button";
 import {
@@ -14,7 +23,7 @@ import {
 } from "@/components/ui/card";
 import { RoleBadge } from "@/components/ui/role-badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { isAdminRole, USER_ROLE_DESCRIPTIONS } from "@/lib/roles";
+import { isAdminRole, isTechnicianOrAdmin, USER_ROLE_DESCRIPTIONS } from "@/lib/roles";
 import { requireTenantSession } from "@/server/tenant-db";
 
 export const metadata: Metadata = {
@@ -37,18 +46,32 @@ function PanelPageSkeleton() {
 async function ProtectedPanelContent() {
   const { session, tenantDb } = await requireTenantSession("/panel");
   const canManageUsers = isAdminRole(session.user.role);
+  const canManageWorkflow = isTechnicianOrAdmin(session.user.role);
 
-  const [machineCount, openFaultCount, activeUserCount] = await Promise.all([
-    tenantDb.machine.count({ where: { archivedAt: null } }),
-    tenantDb.fault.count({
-      where: {
-        status: {
-          in: [FaultStatus.OPEN, FaultStatus.IN_PROGRESS, FaultStatus.WAITING_PART],
+  const [machineCount, openFaultCount, myAssignedActiveCount, activeUserCount] =
+    await Promise.all([
+      tenantDb.machine.count({ where: { archivedAt: null } }),
+      tenantDb.fault.count({
+        where: {
+          status: {
+            in: [FaultStatus.OPEN, FaultStatus.INVESTIGATING, FaultStatus.IN_PROGRESS],
+          },
         },
-      },
-    }),
-    canManageUsers ? tenantDb.user.count({ where: { isActive: true } }) : Promise.resolve(null),
-  ]);
+      }),
+      canManageWorkflow
+        ? tenantDb.fault.count({
+            where: {
+              assignedToId: session.user.id,
+              status: {
+                in: [FaultStatus.OPEN, FaultStatus.INVESTIGATING, FaultStatus.IN_PROGRESS],
+              },
+            },
+          })
+        : Promise.resolve(null),
+      canManageUsers
+        ? tenantDb.user.count({ where: { isActive: true } })
+        : Promise.resolve(null),
+    ]);
 
   return (
     <div className="space-y-6">
@@ -86,6 +109,14 @@ async function ProtectedPanelContent() {
               Açık arıza bildirimi:{" "}
               <strong className="font-mono text-base text-foreground">{openFaultCount}</strong>
             </p>
+            {myAssignedActiveCount !== null ? (
+              <p className="text-sm text-foreground-muted">
+                Üzerinize atanan aktif iş:{" "}
+                <strong className="font-mono text-base text-primary">
+                  {myAssignedActiveCount}
+                </strong>
+              </p>
+            ) : null}
           </CardContent>
           <CardFooter className="flex flex-wrap gap-2">
             <Button asChild variant="destructive">
@@ -94,6 +125,14 @@ async function ProtectedPanelContent() {
                 <span>Arıza Bildir</span>
               </Link>
             </Button>
+            {canManageWorkflow ? (
+              <Button asChild variant="secondary">
+                <Link href="/panel/islerim">
+                  <ClipboardCheck aria-hidden="true" className="size-4" />
+                  <span>Bana Atanan İşler</span>
+                </Link>
+              </Button>
+            ) : null}
             <Button asChild variant="outline">
               <Link href="/panel/makineler">
                 <Cog aria-hidden="true" className="size-4" />

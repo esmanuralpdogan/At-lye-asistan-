@@ -5,10 +5,17 @@ import {
   FaultStatus,
   MachineCriticality,
   MachineStatus,
+  MaintenanceType,
   MediaType,
+  UserRole,
 } from "@/generated/prisma/enums";
 import type { Prisma } from "@/generated/prisma/client";
-import { faultIdSchema, type FaultListQuery } from "@/lib/validation/faults";
+import { ACTIVE_FAULT_STATUSES } from "@/lib/fault-workflow";
+import {
+  faultIdSchema,
+  type AssignedFaultsQuery,
+  type FaultListQuery,
+} from "@/lib/validation/faults";
 import { machineIdSchema } from "@/lib/validation/machines";
 import {
   serializeAiAnalysis,
@@ -18,11 +25,7 @@ import type { TenantDb } from "@/server/tenant-db";
 
 export const FAULT_PAGE_SIZE = 12;
 
-export const OPEN_FAULT_STATUSES: FaultStatus[] = [
-  FaultStatus.OPEN,
-  FaultStatus.IN_PROGRESS,
-  FaultStatus.WAITING_PART,
-];
+export const OPEN_FAULT_STATUSES: FaultStatus[] = [...ACTIVE_FAULT_STATUSES];
 
 export type FaultMachineOption = {
   id: string;
@@ -55,6 +58,8 @@ export type SerializedFaultListItem = {
   status: FaultStatus;
   machineStopped: boolean;
   startedAt: string;
+  resolvedAt: string | null;
+  downtimeMinutes: number | null;
   createdAt: string;
   machine: {
     id: string;
@@ -67,15 +72,52 @@ export type SerializedFaultListItem = {
     id: string;
     fullName: string;
   };
+  assignedTo: {
+    id: string;
+    fullName: string;
+  } | null;
   photoCount: number;
   aiConfidenceLevel: AiConfidenceLevel | null;
 };
 
+export type SerializedFaultMaintenanceLog = {
+  id: string;
+  type: MaintenanceType;
+  summary: string;
+  details: string | null;
+  replacedParts: string | null;
+  durationMinutes: number;
+  performedAt: string;
+  performedBy: {
+    id: string;
+    fullName: string;
+  };
+};
+
+export type SerializedFaultStatusHistoryItem = {
+  id: string;
+  fromStatus: FaultStatus | null;
+  toStatus: FaultStatus;
+  note: string | null;
+  createdAt: string;
+  changedBy: {
+    id: string;
+    fullName: string;
+    role: UserRole;
+  };
+};
+
+export type AssignableTechnicianOption = {
+  id: string;
+  fullName: string;
+  role: UserRole;
+};
+
 export type SerializedFaultDetail = SerializedFaultListItem & {
-  resolvedAt: string | null;
   closedAt: string | null;
-  downtimeMinutes: number | null;
   elapsedMinutes: number;
+  estimatedCost: number | null;
+  totalLaborMinutes: number;
   updatedAt: string;
   machine: {
     id: string;
@@ -88,12 +130,26 @@ export type SerializedFaultDetail = SerializedFaultListItem & {
     criticality: MachineCriticality;
     qrToken: string;
   };
-  assignedTo: {
-    id: string;
-    fullName: string;
-  } | null;
   media: SerializedFaultMediaItem[];
   aiAnalysis: SerializedAiAnalysis | null;
+  maintenanceLogs: SerializedFaultMaintenanceLog[];
+  statusHistory: SerializedFaultStatusHistoryItem[];
+};
+
+export type AssignedFaultsSummary = {
+  activeCount: number;
+  openAndInvestigatingCount: number;
+  inProgressCount: number;
+  resolvedCount: number;
+  closedCount: number;
+};
+
+export type AssignedFaultsPageResult = {
+  faults: SerializedFaultListItem[];
+  totalFilteredCount: number;
+  totalPages: number;
+  currentPage: number;
+  summary: AssignedFaultsSummary;
 };
 
 export type FaultListSummary = {
@@ -185,7 +241,8 @@ export async function getMachineForFaultReport(
 
 export async function getFaultListPageData(
   tenantDb: TenantDb,
-  query: FaultListQuery
+  query: FaultListQuery,
+  currentUserId?: string
 ): Promise<FaultListPageResult> {
   const where: Prisma.FaultWhereInput = {};
 
@@ -199,6 +256,12 @@ export async function getFaultListPageData(
 
   if (query.makine) {
     where.machineId = query.makine;
+  }
+
+  if (query.atama === "bana" && currentUserId) {
+    where.assignedToId = currentUserId;
+  } else if (query.atama === "atanmamis") {
+    where.assignedToId = null;
   }
 
   if (query.q) {
@@ -220,7 +283,7 @@ export async function getFaultListPageData(
     tenantDb.fault.count({ where }),
     tenantDb.fault.count({ where: { status: FaultStatus.OPEN } }),
     tenantDb.fault.count({
-      where: { status: { in: [FaultStatus.IN_PROGRESS, FaultStatus.WAITING_PART] } },
+      where: { status: { in: [FaultStatus.INVESTIGATING, FaultStatus.IN_PROGRESS] } },
     }),
     tenantDb.fault.count({
       where: {
@@ -253,6 +316,8 @@ export async function getFaultListPageData(
       status: true,
       machineStopped: true,
       startedAt: true,
+      resolvedAt: true,
+      downtimeMinutes: true,
       createdAt: true,
       machine: {
         select: {
@@ -264,6 +329,12 @@ export async function getFaultListPageData(
         },
       },
       reportedBy: {
+        select: {
+          id: true,
+          fullName: true,
+        },
+      },
+      assignedTo: {
         select: {
           id: true,
           fullName: true,
@@ -293,9 +364,12 @@ export async function getFaultListPageData(
     status: row.status,
     machineStopped: row.machineStopped,
     startedAt: row.startedAt.toISOString(),
+    resolvedAt: row.resolvedAt ? row.resolvedAt.toISOString() : null,
+    downtimeMinutes: row.downtimeMinutes,
     createdAt: row.createdAt.toISOString(),
     machine: row.machine,
     reportedBy: row.reportedBy,
+    assignedTo: row.assignedTo,
     photoCount: row._count.media,
     aiConfidenceLevel: row.aiAnalysis?.confidenceLevel ?? null,
   }));
@@ -312,6 +386,182 @@ export async function getFaultListPageData(
       criticalOpenCount,
     },
   };
+}
+
+/**
+ * Teknisyenin "Bana Atanan İşler" sayfası için indeksli (`organizationId, assignedToId, status, createdAt`)
+ * ve sayfalanmış iş listesini döndürür.
+ */
+export async function getAssignedFaultsPageData(
+  tenantDb: TenantDb,
+  userId: string,
+  query: AssignedFaultsQuery
+): Promise<AssignedFaultsPageResult> {
+  const where: Prisma.FaultWhereInput = {
+    assignedToId: userId,
+  };
+
+  if (query.durum === "aktif") {
+    where.status = { in: OPEN_FAULT_STATUSES };
+  } else if (query.durum !== "tumu") {
+    where.status = query.durum;
+  }
+
+  if (query.aciliyet) {
+    where.priority = query.aciliyet;
+  }
+
+  if (query.q) {
+    where.OR = [
+      { title: { contains: query.q, mode: "insensitive" } },
+      { description: { contains: query.q, mode: "insensitive" } },
+      { machine: { name: { contains: query.q, mode: "insensitive" } } },
+      { machine: { code: { contains: query.q, mode: "insensitive" } } },
+    ];
+  }
+
+  const [
+    totalFilteredCount,
+    openAndInvestigatingCount,
+    inProgressCount,
+    resolvedCount,
+    closedCount,
+  ] = await Promise.all([
+    tenantDb.fault.count({ where }),
+    tenantDb.fault.count({
+      where: {
+        assignedToId: userId,
+        status: { in: [FaultStatus.OPEN, FaultStatus.INVESTIGATING] },
+      },
+    }),
+    tenantDb.fault.count({
+      where: {
+        assignedToId: userId,
+        status: FaultStatus.IN_PROGRESS,
+      },
+    }),
+    tenantDb.fault.count({
+      where: {
+        assignedToId: userId,
+        status: FaultStatus.RESOLVED,
+      },
+    }),
+    tenantDb.fault.count({
+      where: {
+        assignedToId: userId,
+        status: FaultStatus.CLOSED,
+      },
+    }),
+  ]);
+
+  const totalPages = Math.max(1, Math.ceil(totalFilteredCount / FAULT_PAGE_SIZE));
+  const currentPage = Math.min(query.sayfa, totalPages);
+
+  const rows = await tenantDb.fault.findMany({
+    where,
+    orderBy: [{ createdAt: "desc" }],
+    skip: (currentPage - 1) * FAULT_PAGE_SIZE,
+    take: FAULT_PAGE_SIZE,
+    select: {
+      id: true,
+      title: true,
+      description: true,
+      category: true,
+      priority: true,
+      status: true,
+      machineStopped: true,
+      startedAt: true,
+      resolvedAt: true,
+      downtimeMinutes: true,
+      createdAt: true,
+      machine: {
+        select: {
+          id: true,
+          code: true,
+          name: true,
+          location: true,
+          status: true,
+        },
+      },
+      reportedBy: {
+        select: {
+          id: true,
+          fullName: true,
+        },
+      },
+      assignedTo: {
+        select: {
+          id: true,
+          fullName: true,
+        },
+      },
+      _count: {
+        select: {
+          media: {
+            where: { type: MediaType.IMAGE },
+          },
+        },
+      },
+      aiAnalysis: {
+        select: {
+          confidenceLevel: true,
+        },
+      },
+    },
+  });
+
+  const faults: SerializedFaultListItem[] = rows.map((row) => ({
+    id: row.id,
+    title: row.title,
+    description: row.description,
+    category: row.category,
+    priority: row.priority,
+    status: row.status,
+    machineStopped: row.machineStopped,
+    startedAt: row.startedAt.toISOString(),
+    resolvedAt: row.resolvedAt ? row.resolvedAt.toISOString() : null,
+    downtimeMinutes: row.downtimeMinutes,
+    createdAt: row.createdAt.toISOString(),
+    machine: row.machine,
+    reportedBy: row.reportedBy,
+    assignedTo: row.assignedTo,
+    photoCount: row._count.media,
+    aiConfidenceLevel: row.aiAnalysis?.confidenceLevel ?? null,
+  }));
+
+  return {
+    faults,
+    totalFilteredCount,
+    totalPages,
+    currentPage,
+    summary: {
+      activeCount: openAndInvestigatingCount + inProgressCount,
+      openAndInvestigatingCount,
+      inProgressCount,
+      resolvedCount,
+      closedCount,
+    },
+  };
+}
+
+/**
+ * İşletmedeki atanabilir aktif teknisyen ve yöneticileri döndürür.
+ */
+export async function getAssignableTechnicians(
+  tenantDb: TenantDb
+): Promise<AssignableTechnicianOption[]> {
+  return tenantDb.user.findMany({
+    where: {
+      isActive: true,
+      role: { in: [UserRole.TECHNICIAN, UserRole.ADMIN] },
+    },
+    orderBy: [{ role: "desc" }, { fullName: "asc" }],
+    select: {
+      id: true,
+      fullName: true,
+      role: true,
+    },
+  });
 }
 
 export async function getFaultDetailById(
@@ -337,6 +587,7 @@ export async function getFaultDetailById(
       resolvedAt: true,
       closedAt: true,
       downtimeMinutes: true,
+      estimatedCost: true,
       createdAt: true,
       updatedAt: true,
       machine: {
@@ -390,10 +641,53 @@ export async function getFaultDetailById(
           safetyWarnings: true,
           approvedByTechnician: true,
           approvedAt: true,
+          feedbackRating: true,
+          feedbackNote: true,
+          feedbackAt: true,
           createdAt: true,
           approvedBy: {
             select: {
               fullName: true,
+            },
+          },
+          feedbackBy: {
+            select: {
+              fullName: true,
+            },
+          },
+        },
+      },
+      maintenanceLogs: {
+        orderBy: [{ performedAt: "desc" }, { createdAt: "desc" }],
+        select: {
+          id: true,
+          type: true,
+          summary: true,
+          details: true,
+          replacedParts: true,
+          durationMinutes: true,
+          performedAt: true,
+          performedBy: {
+            select: {
+              id: true,
+              fullName: true,
+            },
+          },
+        },
+      },
+      statusHistory: {
+        orderBy: [{ createdAt: "desc" }],
+        select: {
+          id: true,
+          fromStatus: true,
+          toStatus: true,
+          note: true,
+          createdAt: true,
+          changedBy: {
+            select: {
+              id: true,
+              fullName: true,
+              role: true,
             },
           },
         },
@@ -425,6 +719,31 @@ export async function getFaultDetailById(
     fault.downtimeMinutes ??
     Math.max(0, Math.round((endTimeMs - fault.startedAt.getTime()) / 60_000));
 
+  const maintenanceLogs: SerializedFaultMaintenanceLog[] = fault.maintenanceLogs.map((log) => ({
+    id: log.id,
+    type: log.type,
+    summary: log.summary,
+    details: log.details,
+    replacedParts: log.replacedParts,
+    durationMinutes: log.durationMinutes,
+    performedAt: log.performedAt.toISOString(),
+    performedBy: log.performedBy,
+  }));
+
+  const totalLaborMinutes = maintenanceLogs.reduce(
+    (sum, item) => sum + item.durationMinutes,
+    0
+  );
+
+  const statusHistory: SerializedFaultStatusHistoryItem[] = fault.statusHistory.map((item) => ({
+    id: item.id,
+    fromStatus: item.fromStatus,
+    toStatus: item.toStatus,
+    note: item.note,
+    createdAt: item.createdAt.toISOString(),
+    changedBy: item.changedBy,
+  }));
+
   return {
     id: fault.id,
     title: fault.title,
@@ -438,6 +757,8 @@ export async function getFaultDetailById(
     closedAt: fault.closedAt ? fault.closedAt.toISOString() : null,
     downtimeMinutes: fault.downtimeMinutes,
     elapsedMinutes,
+    estimatedCost: fault.estimatedCost ? Number(fault.estimatedCost) : null,
+    totalLaborMinutes,
     createdAt: fault.createdAt.toISOString(),
     updatedAt: fault.updatedAt.toISOString(),
     machine: fault.machine,
@@ -447,6 +768,8 @@ export async function getFaultDetailById(
     aiConfidenceLevel: fault.aiAnalysis?.confidenceLevel ?? null,
     media,
     aiAnalysis: fault.aiAnalysis ? serializeAiAnalysis(fault.aiAnalysis) : null,
+    maintenanceLogs,
+    statusHistory,
   };
 }
 

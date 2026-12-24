@@ -15,9 +15,11 @@ import {
   ShieldAlert,
   Sparkles,
   Tag,
+  ThumbsDown,
+  ThumbsUp,
 } from "lucide-react";
 import { toast } from "sonner";
-import { AiConfidenceLevel } from "@/generated/prisma/enums";
+import { AiConfidenceLevel, AiFeedbackRating } from "@/generated/prisma/enums";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -27,18 +29,21 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   AiConfidenceBadge,
   FaultPriorityBadge,
 } from "@/components/ui/status-badges";
-import { FAULT_CATEGORY_LABELS } from "@/lib/domain-labels";
+import { AI_FEEDBACK_RATING_LABELS, FAULT_CATEGORY_LABELS } from "@/lib/domain-labels";
 import { formatDateTimeTr } from "@/lib/format";
+import { submitAiAnalysisFeedbackAction } from "@/server/actions/faults";
 import type { FaultAiAnalysisStateResponse } from "@/server/ai-analysis";
 
 type FaultAiAnalysisCardProps = {
   faultId: string;
   initialState: FaultAiAnalysisStateResponse;
+  canGiveFeedback?: boolean;
 };
 
 const POLL_INTERVAL_MS = 2500;
@@ -47,11 +52,16 @@ const MAX_POLL_ATTEMPTS = 24; // ~60 saniye
 export function FaultAiAnalysisCard({
   faultId,
   initialState,
+  canGiveFeedback = false,
 }: FaultAiAnalysisCardProps) {
   const [data, setData] = useState<FaultAiAnalysisStateResponse>(initialState);
   const [isTriggering, setIsTriggering] = useState(false);
   const [isCheckingManually, setIsCheckingManually] = useState(false);
   const [pollTimedOut, setPollTimedOut] = useState(false);
+  const [feedbackNote, setFeedbackNote] = useState(
+    initialState.analysis?.feedbackNote ?? ""
+  );
+  const [submittingRating, setSubmittingRating] = useState<AiFeedbackRating | null>(null);
   const pollCountRef = useRef(0);
 
   const fetchLatestState = useCallback(
@@ -205,6 +215,38 @@ export function FaultAiAnalysisCard({
       }));
     } finally {
       setIsTriggering(false);
+    }
+  }
+
+  async function handleSubmitFeedback(rating: AiFeedbackRating) {
+    if (!canGiveFeedback || submittingRating !== null) {
+      return;
+    }
+
+    setSubmittingRating(rating);
+    try {
+      const result = await submitAiAnalysisFeedbackAction({
+        faultId,
+        rating,
+        note: feedbackNote.trim() || undefined,
+      });
+
+      if (result.status === "error") {
+        toast.error(result.message);
+        return;
+      }
+
+      if (result.analysis) {
+        setData((prev) => ({
+          ...prev,
+          analysis: result.analysis ?? prev.analysis,
+        }));
+      }
+      toast.success(result.message);
+    } catch {
+      toast.error("Geri bildirim gönderilemedi. Bağlantınızı kontrol edip tekrar deneyin.");
+    } finally {
+      setSubmittingRating(null);
     }
   }
 
@@ -458,10 +500,36 @@ export function FaultAiAnalysisCard({
               </ol>
             </section>
 
-            {/* Onay durumu ve analiz meta bilgisi */}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-xs text-foreground-muted">
-              <div className="flex flex-wrap items-center gap-2">
-                {analysis.approvedByTechnician ? (
+            {/* Teknisyen Geri Bildirimi (Faydalı / Faydalı Değil) */}
+            <section
+              aria-labelledby="ai-feedback-heading"
+              className="space-y-3 rounded-xl border border-border bg-surface-muted/40 p-4"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3
+                  id="ai-feedback-heading"
+                  className="text-sm font-semibold text-foreground"
+                >
+                  Teknisyen Değerlendirmesi
+                </h3>
+
+                {analysis.feedbackRating === AiFeedbackRating.HELPFUL ? (
+                  <Badge variant="success">
+                    <CheckCircle2 aria-hidden="true" />
+                    <span>
+                      {AI_FEEDBACK_RATING_LABELS[AiFeedbackRating.HELPFUL]} bulundu
+                      {analysis.feedbackByName ? ` — ${analysis.feedbackByName}` : ""}
+                    </span>
+                  </Badge>
+                ) : analysis.feedbackRating === AiFeedbackRating.NOT_HELPFUL ? (
+                  <Badge variant="warning">
+                    <ThumbsDown aria-hidden="true" />
+                    <span>
+                      {AI_FEEDBACK_RATING_LABELS[AiFeedbackRating.NOT_HELPFUL]}
+                      {analysis.feedbackByName ? ` — ${analysis.feedbackByName}` : ""}
+                    </span>
+                  </Badge>
+                ) : analysis.approvedByTechnician ? (
                   <Badge variant="success">
                     <CheckCircle2 aria-hidden="true" />
                     <span>
@@ -470,16 +538,105 @@ export function FaultAiAnalysisCard({
                     </span>
                   </Badge>
                 ) : (
-                  <Badge variant="warning">
+                  <Badge variant="neutral">
                     <Clock aria-hidden="true" />
-                    <span>Teknisyen onayı bekliyor</span>
+                    <span>Değerlendirme bekliyor</span>
                   </Badge>
                 )}
               </div>
-              <span className="font-mono">
-                Analiz zamanı: {formatDateTimeTr(analysis.createdAt)}
-              </span>
-            </div>
+
+              {analysis.feedbackNote && !canGiveFeedback ? (
+                <p className="text-sm text-foreground-muted">
+                  Not: <span className="text-foreground">{analysis.feedbackNote}</span>
+                </p>
+              ) : null}
+
+              {canGiveFeedback ? (
+                <div className="space-y-3">
+                  <p className="text-xs leading-5 text-foreground-muted">
+                    Bu yapay zekâ önerisi arızayı teşhis etmede veya çözmede işinize yaradı mı?
+                  </p>
+
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor={`ai-feedback-note-${faultId}`}
+                      className="block text-xs font-medium text-foreground-muted"
+                    >
+                      Geri Bildirim Notu (İsteğe bağlı)
+                    </label>
+                    <Input
+                      id={`ai-feedback-note-${faultId}`}
+                      value={feedbackNote}
+                      onChange={(event) => setFeedbackNote(event.target.value)}
+                      maxLength={500}
+                      disabled={submittingRating !== null}
+                      placeholder="Örn. Kök neden tahmini doğruydu veya gerçek sebep başkaydı..."
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                    <Button
+                      type="button"
+                      size="lg"
+                      variant={
+                        analysis.feedbackRating === AiFeedbackRating.HELPFUL
+                          ? "default"
+                          : "outline"
+                      }
+                      onClick={() => handleSubmitFeedback(AiFeedbackRating.HELPFUL)}
+                      disabled={submittingRating !== null}
+                      aria-pressed={analysis.feedbackRating === AiFeedbackRating.HELPFUL}
+                      className="w-full"
+                    >
+                      {submittingRating === AiFeedbackRating.HELPFUL ? (
+                        <Loader2
+                          aria-hidden="true"
+                          className="size-4 motion-safe:animate-spin"
+                        />
+                      ) : (
+                        <ThumbsUp aria-hidden="true" className="size-4" />
+                      )}
+                      <span>Faydalı</span>
+                    </Button>
+
+                    <Button
+                      type="button"
+                      size="lg"
+                      variant={
+                        analysis.feedbackRating === AiFeedbackRating.NOT_HELPFUL
+                          ? "secondary"
+                          : "outline"
+                      }
+                      onClick={() => handleSubmitFeedback(AiFeedbackRating.NOT_HELPFUL)}
+                      disabled={submittingRating !== null}
+                      aria-pressed={analysis.feedbackRating === AiFeedbackRating.NOT_HELPFUL}
+                      className="w-full"
+                    >
+                      {submittingRating === AiFeedbackRating.NOT_HELPFUL ? (
+                        <Loader2
+                          aria-hidden="true"
+                          className="size-4 motion-safe:animate-spin"
+                        />
+                      ) : (
+                        <ThumbsDown aria-hidden="true" className="size-4" />
+                      )}
+                      <span>Faydalı Değil</span>
+                    </Button>
+                  </div>
+                </div>
+              ) : null}
+
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2.5 text-xs text-foreground-muted">
+                <span>
+                  {analysis.feedbackAt
+                    ? `Son değerlendirme: ${formatDateTimeTr(analysis.feedbackAt)}`
+                    : "Teknisyen onayı öneri kalitesini ölçmek için kaydedilir."}
+                </span>
+                <span className="font-mono">
+                  Analiz: {formatDateTimeTr(analysis.createdAt)}
+                </span>
+              </div>
+            </section>
           </div>
         ) : null}
 

@@ -21,6 +21,7 @@ const TENANT_SCOPED_MODELS = new Set<string>([
   "Invitation",
   "Machine",
   "Fault",
+  "FaultStatusHistory",
   "FaultMedia",
   "AiAnalysis",
   "MaintenanceLog",

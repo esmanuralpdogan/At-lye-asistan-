@@ -46,10 +46,15 @@ enum FaultPriority {
 
 enum FaultStatus {
   OPEN
+  INVESTIGATING
   IN_PROGRESS
-  WAITING_PART
   RESOLVED
   CLOSED
+}
+
+enum AiFeedbackRating {
+  HELPFUL
+  NOT_HELPFUL
 }
 
 enum MediaType {
@@ -90,9 +95,10 @@ model Organization {
 
   users            User[]
   invitations      Invitation[]
-  machines         Machine[]
-  faults           Fault[]
-  faultMedia       FaultMedia[]
+  machines           Machine[]
+  faults             Fault[]
+  faultStatusHistory FaultStatusHistory[]
+  faultMedia         FaultMedia[]
   aiAnalyses       AiAnalysis[]
   maintenanceLogs  MaintenanceLog[]
   maintenancePlans MaintenancePlan[]
@@ -118,9 +124,11 @@ model User {
   createdAt      DateTime     @default(now()) @map("created_at")
   updatedAt      DateTime     @updatedAt @map("updated_at")
 
-  reportedFaults     Fault[]          @relation("ReportedFaults")
-  assignedFaults     Fault[]          @relation("AssignedFaults")
-  approvedAiAnalyses AiAnalysis[]     @relation("ApprovedAiAnalyses")
+  reportedFaults      Fault[]              @relation("ReportedFaults")
+  assignedFaults      Fault[]              @relation("AssignedFaults")
+  faultStatusChanges  FaultStatusHistory[] @relation("FaultStatusChanges")
+  approvedAiAnalyses  AiAnalysis[]         @relation("ApprovedAiAnalyses")
+  aiAnalysisFeedbacks AiAnalysis[]         @relation("AiAnalysisFeedbacks")
   sentInvitations    Invitation[]     @relation("SentInvitations")
   maintenanceLogs    MaintenanceLog[]
   notifications      Notification[]
@@ -223,6 +231,7 @@ model Fault {
   media           FaultMedia[]
   aiAnalysis      AiAnalysis?
   maintenanceLogs MaintenanceLog[]
+  statusHistory   FaultStatusHistory[]
   notifications   Notification[]
 
   @@index([organizationId])
@@ -232,8 +241,29 @@ model Fault {
   @@index([organizationId, status, createdAt])
   @@index([organizationId, machineId, createdAt])
   @@index([organizationId, assignedToId, status])
+  @@index([organizationId, assignedToId, status, createdAt])
   @@index([organizationId, priority, status])
   @@map("faults")
+}
+
+model FaultStatusHistory {
+  id             String       @id @default(cuid())
+  organizationId String       @map("organization_id")
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  faultId        String       @map("fault_id")
+  fault          Fault        @relation(fields: [faultId], references: [id], onDelete: Cascade)
+  changedById    String       @map("changed_by_id")
+  changedBy      User         @relation("FaultStatusChanges", fields: [changedById], references: [id], onDelete: Restrict)
+  fromStatus     FaultStatus? @map("from_status")
+  toStatus       FaultStatus  @map("to_status")
+  note           String?      @db.Text
+  createdAt      DateTime     @default(now()) @map("created_at")
+
+  @@index([organizationId])
+  @@index([faultId, createdAt])
+  @@index([organizationId, faultId, createdAt])
+  @@index([changedById])
+  @@map("fault_status_history")
 }
 
 model FaultMedia {
@@ -278,6 +308,11 @@ model AiAnalysis {
   approvedById         String?           @map("approved_by_id")
   approvedBy           User?             @relation("ApprovedAiAnalyses", fields: [approvedById], references: [id], onDelete: SetNull)
   approvedAt           DateTime?         @map("approved_at")
+  feedbackRating       AiFeedbackRating? @map("feedback_rating")
+  feedbackNote         String?           @map("feedback_note") @db.Text
+  feedbackById         String?           @map("feedback_by_id")
+  feedbackBy           User?             @relation("AiAnalysisFeedbacks", fields: [feedbackById], references: [id], onDelete: SetNull)
+  feedbackAt           DateTime?         @map("feedback_at")
   createdAt            DateTime          @default(now()) @map("created_at")
   updatedAt            DateTime          @updatedAt @map("updated_at")
 

@@ -283,8 +283,8 @@ export function DesignSystemShowcase() {
               <h3 className="text-sm font-semibold text-foreground">Arıza Durumu</h3>
               <div className="mt-2.5 flex flex-wrap gap-2.5">
                 <FaultStatusBadge status={FaultStatus.OPEN} />
+                <FaultStatusBadge status={FaultStatus.INVESTIGATING} />
                 <FaultStatusBadge status={FaultStatus.IN_PROGRESS} />
-                <FaultStatusBadge status={FaultStatus.WAITING_PART} />
                 <FaultStatusBadge status={FaultStatus.RESOLVED} />
                 <FaultStatusBadge status={FaultStatus.CLOSED} />
               </div>

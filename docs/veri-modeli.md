@@ -155,13 +155,13 @@ Erişilebilirlik (WCAG AA) gereği renk tek başına anlam taşımaz; her rozet 
 
 ### Arıza Durumu (`FaultStatus`)
 
-| Enum Değeri    | Türkçe Etiket     | Tasarım Tokenı       | Önerilen İkon  |
-| -------------- | ----------------- | -------------------- | -------------- |
-| `OPEN`         | Açık              | `--status-danger`    | `AlertCircle`  |
-| `IN_PROGRESS`  | Müdahale Ediliyor | `--primary`          | `Wrench`       |
-| `WAITING_PART` | Parça Bekliyor    | `--status-warning`   | `Clock`        |
-| `RESOLVED`     | Çözüldü           | `--status-success`   | `CheckCircle2` |
-| `CLOSED`       | Kapatıldı         | `--foreground-muted` | `Archive`      |
+| Enum Değeri     | Türkçe Etiket | Tasarım Tokenı       | Önerilen İkon  |
+| --------------- | ------------- | -------------------- | -------------- |
+| `OPEN`          | Açık          | `--status-danger`    | `CircleAlert`  |
+| `INVESTIGATING` | İnceleniyor   | `--status-info`      | `Search`       |
+| `IN_PROGRESS`   | Çözülüyor     | `--status-warning`   | `Wrench`       |
+| `RESOLVED`      | Çözüldü       | `--status-success`   | `CheckCircle2` |
+| `CLOSED`        | Kapalı        | `--foreground-muted` | `Archive`      |
 
 ### Arıza Aciliyeti (`FaultPriority`)
 

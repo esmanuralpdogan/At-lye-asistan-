@@ -18,8 +18,8 @@ export const MACHINE_PAGE_SIZE = 12;
 
 const OPEN_FAULT_STATUSES: FaultStatus[] = [
   FaultStatus.OPEN,
+  FaultStatus.INVESTIGATING,
   FaultStatus.IN_PROGRESS,
-  FaultStatus.WAITING_PART,
 ];
 
 export type SerializedMachineListItem = {

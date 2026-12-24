@@ -3,7 +3,15 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Cog, LayoutDashboard, Palette, TriangleAlert, Users, Wrench } from "lucide-react";
+import {
+  ClipboardCheck,
+  Cog,
+  LayoutDashboard,
+  Palette,
+  TriangleAlert,
+  Users,
+  Wrench,
+} from "lucide-react";
 import type { UserRole } from "@/generated/prisma/enums";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { RoleBadge } from "@/components/ui/role-badge";
@@ -37,6 +45,7 @@ const NAV_ICONS: Record<NavIconKey, typeof LayoutDashboard> = {
   dashboard: LayoutDashboard,
   machines: Cog,
   faults: TriangleAlert,
+  tasks: ClipboardCheck,
   users: Users,
   palette: Palette,
 };
@@ -187,7 +196,7 @@ export function AppShell({
                   href={item.href}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "relative flex min-h-12 flex-col items-center justify-center gap-1 rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors",
+                    "relative flex min-h-12 flex-col items-center justify-center gap-1 rounded-lg px-1 py-1.5 text-[11px] font-semibold transition-colors sm:px-2 sm:text-xs",
                     active
                       ? "bg-primary/10 text-primary"
                       : "text-foreground-muted hover:bg-surface-muted hover:text-foreground"

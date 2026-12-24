@@ -6,6 +6,7 @@ import {
   Camera,
   ChevronLeft,
   ChevronRight,
+  ClipboardCheck,
   Clock,
   Filter,
   OctagonAlert,
@@ -14,6 +15,7 @@ import {
   Sparkles,
   TriangleAlert,
   User,
+  UserCheck,
   Wrench,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -23,7 +25,8 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { FaultPriorityBadge, FaultStatusBadge } from "@/components/ui/status-badges";
 import { FAULT_PRIORITY_LABELS, FAULT_STATUS_LABELS } from "@/lib/domain-labels";
-import { formatDateTimeTr } from "@/lib/format";
+import { formatDateTimeTr, formatDurationMinutesTr } from "@/lib/format";
+import { isTechnicianOrAdmin } from "@/lib/roles";
 import {
   FAULT_PRIORITY_LIST,
   FAULT_STATUS_LIST,
@@ -43,6 +46,7 @@ type FaultsPageProps = {
     durum?: string;
     aciliyet?: string;
     makine?: string;
+    atama?: string;
     sayfa?: string;
   }>;
 };
@@ -72,6 +76,7 @@ function buildFaultsHref(params: {
   durum?: string;
   aciliyet?: string;
   makine?: string;
+  atama?: string;
   sayfa?: number;
 }): string {
   const sp = new URLSearchParams();
@@ -79,6 +84,7 @@ function buildFaultsHref(params: {
   if (params.durum) sp.set("durum", params.durum);
   if (params.aciliyet) sp.set("aciliyet", params.aciliyet);
   if (params.makine) sp.set("makine", params.makine);
+  if (params.atama) sp.set("atama", params.atama);
   if (params.sayfa && params.sayfa > 1) sp.set("sayfa", String(params.sayfa));
   const queryString = sp.toString();
   return queryString ? `/panel/arizalar?${queryString}` : "/panel/arizalar";
@@ -91,12 +97,16 @@ async function FaultsPageContent({ searchParams }: FaultsPageProps) {
     durum: typeof rawParams.durum === "string" ? rawParams.durum : undefined,
     aciliyet: typeof rawParams.aciliyet === "string" ? rawParams.aciliyet : undefined,
     makine: typeof rawParams.makine === "string" ? rawParams.makine : undefined,
+    atama: typeof rawParams.atama === "string" ? rawParams.atama : undefined,
     sayfa: typeof rawParams.sayfa === "string" ? rawParams.sayfa : undefined,
   });
 
-  const { tenantDb } = await requireTenantSession("/panel/arizalar");
-  const data = await getFaultListPageData(tenantDb, query);
-  const hasFilters = Boolean(query.q || query.durum || query.aciliyet || query.makine);
+  const { session, tenantDb } = await requireTenantSession("/panel/arizalar");
+  const canManageWorkflow = isTechnicianOrAdmin(session.user.role);
+  const data = await getFaultListPageData(tenantDb, query, session.user.id);
+  const hasFilters = Boolean(
+    query.q || query.durum || query.aciliyet || query.makine || query.atama
+  );
 
   return (
     <div className="space-y-6">
@@ -110,12 +120,22 @@ async function FaultsPageContent({ searchParams }: FaultsPageProps) {
           </p>
         </div>
 
-        <Button asChild variant="destructive" size="lg" className="w-full sm:w-auto">
-          <Link href="/panel/arizalar/yeni">
-            <Plus aria-hidden="true" className="size-5" />
-            <span>Yeni Arıza Bildir</span>
-          </Link>
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          {canManageWorkflow ? (
+            <Button asChild variant="outline" size="lg" className="w-full sm:w-auto">
+              <Link href="/panel/islerim">
+                <ClipboardCheck aria-hidden="true" className="size-4" />
+                <span>Bana Atanan İşler</span>
+              </Link>
+            </Button>
+          ) : null}
+          <Button asChild variant="destructive" size="lg" className="w-full sm:w-auto">
+            <Link href="/panel/arizalar/yeni">
+              <Plus aria-hidden="true" className="size-5" />
+              <span>Yeni Arıza Bildir</span>
+            </Link>
+          </Button>
+        </div>
       </header>
 
       {/* Özet Göstergeler */}
@@ -171,7 +191,7 @@ async function FaultsPageContent({ searchParams }: FaultsPageProps) {
       >
         {query.makine ? <input type="hidden" name="makine" value={query.makine} /> : null}
         <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
-          <div className="md:col-span-5">
+          <div className={canManageWorkflow ? "md:col-span-4" : "md:col-span-5"}>
             <label htmlFor="fault-search" className="sr-only">
               Arıza veya makine ara
             </label>
@@ -191,7 +211,7 @@ async function FaultsPageContent({ searchParams }: FaultsPageProps) {
             </div>
           </div>
 
-          <div className="md:col-span-3">
+          <div className={canManageWorkflow ? "md:col-span-2" : "md:col-span-3"}>
             <label htmlFor="fault-status-filter" className="sr-only">
               Duruma göre filtrele
             </label>
@@ -228,6 +248,24 @@ async function FaultsPageContent({ searchParams }: FaultsPageProps) {
               ))}
             </select>
           </div>
+
+          {canManageWorkflow ? (
+            <div className="md:col-span-2">
+              <label htmlFor="fault-assignment-filter" className="sr-only">
+                Atamaya göre filtrele
+              </label>
+              <select
+                id="fault-assignment-filter"
+                name="atama"
+                defaultValue={query.atama ?? ""}
+                className="flex min-h-11 w-full rounded-lg border border-input bg-surface px-3 py-2 text-sm text-foreground shadow-2xs outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40"
+              >
+                <option value="">Tüm atamalar</option>
+                <option value="bana">Bana atananlar</option>
+                <option value="atanmamis">Atanmamış</option>
+              </select>
+            </div>
+          ) : null}
 
           <div className="flex gap-2 md:col-span-2">
             <Button type="submit" variant="secondary" className="w-full">
@@ -327,9 +365,20 @@ async function FaultsPageContent({ searchParams }: FaultsPageProps) {
                       <span>{fault.reportedBy.fullName}</span>
                     </span>
                     <span className="inline-flex items-center gap-1">
+                      <UserCheck aria-hidden="true" className="size-3.5" />
+                      <span>
+                        {fault.assignedTo ? fault.assignedTo.fullName : "Atanmadı"}
+                      </span>
+                    </span>
+                    <span className="inline-flex items-center gap-1">
                       <Clock aria-hidden="true" className="size-3.5" />
                       <span>Başlangıç: {formatDateTimeTr(fault.startedAt)}</span>
                     </span>
+                    {fault.downtimeMinutes !== null ? (
+                      <span className="font-semibold text-foreground">
+                        Duruş: {formatDurationMinutesTr(fault.downtimeMinutes)}
+                      </span>
+                    ) : null}
                   </div>
                 </div>
               </div>
@@ -356,6 +405,7 @@ async function FaultsPageContent({ searchParams }: FaultsPageProps) {
                         durum: query.durum,
                         aciliyet: query.aciliyet,
                         makine: query.makine,
+                        atama: query.atama,
                         sayfa: data.currentPage - 1,
                       })}
                     >
@@ -378,6 +428,7 @@ async function FaultsPageContent({ searchParams }: FaultsPageProps) {
                         durum: query.durum,
                         aciliyet: query.aciliyet,
                         makine: query.makine,
+                        atama: query.atama,
                         sayfa: data.currentPage + 1,
                       })}
                     >

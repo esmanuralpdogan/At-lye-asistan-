@@ -284,6 +284,34 @@ async function main() {
           status: FaultStatus.IN_PROGRESS,
           isRecurring: false,
           startedAt: new Date(Date.now() - 2 * 60 * 60 * 1000),
+          statusHistory: {
+            create: [
+              {
+                organizationId: organization.id,
+                changedById: operator.id,
+                fromStatus: null,
+                toStatus: FaultStatus.OPEN,
+                note: "Arıza bildirimi oluşturuldu.",
+                createdAt: new Date(Date.now() - 2 * 60 * 60 * 1000),
+              },
+              {
+                organizationId: organization.id,
+                changedById: technician.id,
+                fromStatus: FaultStatus.OPEN,
+                toStatus: FaultStatus.INVESTIGATING,
+                note: "İş mili ve soğutma ünitesi incelemeye alındı.",
+                createdAt: new Date(Date.now() - 100 * 60 * 1000),
+              },
+              {
+                organizationId: organization.id,
+                changedById: technician.id,
+                fromStatus: FaultStatus.INVESTIGATING,
+                toStatus: FaultStatus.IN_PROGRESS,
+                note: "Soğutma filtresi değişimi için çözüme başlandı.",
+                createdAt: new Date(Date.now() - 75 * 60 * 1000),
+              },
+            ],
+          },
           aiAnalysis: {
             create: {
               organizationId: organization.id,

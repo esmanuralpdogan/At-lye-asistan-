@@ -15,6 +15,7 @@ import type {
 } from "@anthropic-ai/sdk/resources/messages/messages";
 import {
   AiConfidenceLevel,
+  AiFeedbackRating,
   FaultCategory,
   FaultPriority,
   MediaType,
@@ -66,6 +67,10 @@ export type SerializedAiAnalysis = {
   approvedByTechnician: boolean;
   approvedByName: string | null;
   approvedAt: string | null;
+  feedbackRating: AiFeedbackRating | null;
+  feedbackNote: string | null;
+  feedbackByName: string | null;
+  feedbackAt: string | null;
   createdAt: string;
 };
 
@@ -284,8 +289,14 @@ type RawAiAnalysisRecord = {
   safetyWarnings: unknown;
   approvedByTechnician: boolean;
   approvedAt: Date | null;
+  feedbackRating: AiFeedbackRating | null;
+  feedbackNote: string | null;
+  feedbackAt: Date | null;
   createdAt: Date;
   approvedBy: {
+    fullName: string;
+  } | null;
+  feedbackBy: {
     fullName: string;
   } | null;
 };
@@ -305,6 +316,10 @@ export function serializeAiAnalysis(record: RawAiAnalysisRecord): SerializedAiAn
     approvedByTechnician: record.approvedByTechnician,
     approvedByName: record.approvedBy?.fullName ?? null,
     approvedAt: record.approvedAt ? record.approvedAt.toISOString() : null,
+    feedbackRating: record.feedbackRating ?? null,
+    feedbackNote: record.feedbackNote ?? null,
+    feedbackByName: record.feedbackBy?.fullName ?? null,
+    feedbackAt: record.feedbackAt ? record.feedbackAt.toISOString() : null,
     createdAt: record.createdAt.toISOString(),
   };
 }
@@ -328,8 +343,16 @@ export async function getFaultAiAnalysisByFaultId(
       safetyWarnings: true,
       approvedByTechnician: true,
       approvedAt: true,
+      feedbackRating: true,
+      feedbackNote: true,
+      feedbackAt: true,
       createdAt: true,
       approvedBy: {
+        select: {
+          fullName: true,
+        },
+      },
+      feedbackBy: {
         select: {
           fullName: true,
         },

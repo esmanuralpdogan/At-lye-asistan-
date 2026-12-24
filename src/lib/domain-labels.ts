@@ -1,5 +1,6 @@
 import type {
   AiConfidenceLevel,
+  AiFeedbackRating,
   FaultCategory,
   FaultPriority,
   FaultStatus,
@@ -57,10 +58,15 @@ export const FAULT_PRIORITY_LABELS: Record<FaultPriority, string> = {
 
 export const FAULT_STATUS_LABELS: Record<FaultStatus, string> = {
   OPEN: "Açık",
-  IN_PROGRESS: "Müdahale Ediliyor",
-  WAITING_PART: "Parça Bekliyor",
+  INVESTIGATING: "İnceleniyor",
+  IN_PROGRESS: "Çözülüyor",
   RESOLVED: "Çözüldü",
-  CLOSED: "Kapatıldı",
+  CLOSED: "Kapalı",
+};
+
+export const AI_FEEDBACK_RATING_LABELS: Record<AiFeedbackRating, string> = {
+  HELPFUL: "Faydalı",
+  NOT_HELPFUL: "Faydalı Değil",
 };
 
 export const MEDIA_TYPE_LABELS: Record<MediaType, string> = {

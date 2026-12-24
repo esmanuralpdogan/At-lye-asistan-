@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { Building2, Cog, Palette, Plus, ShieldCheck, Users } from "lucide-react";
+import { Building2, Cog, Palette, Plus, ShieldCheck, TriangleAlert, Users } from "lucide-react";
+import { FaultStatus } from "@/generated/prisma/enums";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -37,8 +38,15 @@ async function ProtectedPanelContent() {
   const { session, tenantDb } = await requireTenantSession("/panel");
   const canManageUsers = isAdminRole(session.user.role);
 
-  const [machineCount, activeUserCount] = await Promise.all([
+  const [machineCount, openFaultCount, activeUserCount] = await Promise.all([
     tenantDb.machine.count({ where: { archivedAt: null } }),
+    tenantDb.fault.count({
+      where: {
+        status: {
+          in: [FaultStatus.OPEN, FaultStatus.IN_PROGRESS, FaultStatus.WAITING_PART],
+        },
+      },
+    }),
     canManageUsers ? tenantDb.user.count({ where: { isActive: true } }) : Promise.resolve(null),
   ]);
 
@@ -74,12 +82,22 @@ async function ProtectedPanelContent() {
               Kayıtlı makine sayısı:{" "}
               <strong className="font-mono text-base text-foreground">{machineCount}</strong>
             </p>
+            <p className="text-sm text-foreground-muted">
+              Açık arıza bildirimi:{" "}
+              <strong className="font-mono text-base text-foreground">{openFaultCount}</strong>
+            </p>
           </CardContent>
-          <CardFooter>
+          <CardFooter className="flex flex-wrap gap-2">
+            <Button asChild variant="destructive">
+              <Link href="/panel/arizalar/yeni">
+                <TriangleAlert aria-hidden="true" className="size-4" />
+                <span>Arıza Bildir</span>
+              </Link>
+            </Button>
             <Button asChild variant="outline">
               <Link href="/panel/makineler">
                 <Cog aria-hidden="true" className="size-4" />
-                <span>Makine Envanterini Aç</span>
+                <span>Makine Envanteri</span>
               </Link>
             </Button>
           </CardFooter>

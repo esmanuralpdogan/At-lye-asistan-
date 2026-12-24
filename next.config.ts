@@ -67,6 +67,15 @@ const nextConfig: NextConfig = {
           },
         ],
       },
+      {
+        source: "/api/fault-media/:id",
+        headers: [
+          {
+            key: "Content-Security-Policy",
+            value: "default-src 'none'; sandbox",
+          },
+        ],
+      },
     ];
   },
 };

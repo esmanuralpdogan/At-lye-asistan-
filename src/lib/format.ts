@@ -69,3 +69,42 @@ export function numberToDecimalInputValue(amount: number | null): string {
   }
   return String(amount).replace(".", ",");
 }
+
+export function formatFileSizeBytesTr(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes < 0) {
+    return "0 B";
+  }
+  if (bytes < 1024) {
+    return `${Math.round(bytes)} B`;
+  }
+  const kb = bytes / 1024;
+  if (kb < 1024) {
+    return `${Math.round(kb)} KB`;
+  }
+  return `${(kb / 1024).toFixed(1).replace(".", ",")} MB`;
+}
+
+export function formatDurationMinutesTr(totalMinutes: number | null): string {
+  if (totalMinutes === null || !Number.isFinite(totalMinutes) || totalMinutes < 0) {
+    return "—";
+  }
+  const rounded = Math.round(totalMinutes);
+  if (rounded < 1) {
+    return "1 dakikadan az";
+  }
+  const days = Math.floor(rounded / (60 * 24));
+  const hours = Math.floor((rounded % (60 * 24)) / 60);
+  const minutes = rounded % 60;
+
+  const parts: string[] = [];
+  if (days > 0) {
+    parts.push(`${days} gün`);
+  }
+  if (hours > 0) {
+    parts.push(`${hours} saat`);
+  }
+  if (minutes > 0 && days === 0) {
+    parts.push(`${minutes} dakika`);
+  }
+  return parts.join(" ") || "1 dakikadan az";
+}

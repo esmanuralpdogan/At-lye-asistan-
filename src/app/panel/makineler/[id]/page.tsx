@@ -7,10 +7,12 @@ import {
   Archive,
   ArrowLeft,
   Calendar,
+  Camera,
   CircleDollarSign,
   ClipboardList,
   Clock,
   MapPin,
+  OctagonAlert,
   Pencil,
   Printer,
   ShieldAlert,
@@ -19,6 +21,7 @@ import {
 } from "lucide-react";
 import { MachineArchiveAction } from "@/components/machines/machine-archive-action";
 import { MachineQrCard } from "@/components/machines/machine-qr-card";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -30,6 +33,8 @@ import {
 import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
+  FaultPriorityBadge,
+  FaultStatusBadge,
   MachineArchivedBadge,
   MachineCriticalityBadge,
   MachineStatusBadge,
@@ -37,6 +42,7 @@ import {
 import { MACHINE_CRITICALITY_DESCRIPTIONS } from "@/lib/domain-labels";
 import { formatCurrencyTry, formatDateTimeTr, formatDateTr } from "@/lib/format";
 import { isAdminRole } from "@/lib/roles";
+import { getRecentFaultsForMachine } from "@/server/faults";
 import { getMachineDetailById } from "@/server/machines";
 import { generateCachedQrSvg } from "@/server/qr-code";
 import { buildMachineQrPath, buildMachineQrUrl } from "@/server/qr-tokens";
@@ -79,7 +85,10 @@ async function MachineDetailContent({ params }: MachineDetailPageProps) {
     notFound();
   }
 
-  const requestHeaders = await headers();
+  const [requestHeaders, recentFaults] = await Promise.all([
+    headers(),
+    getRecentFaultsForMachine(tenantDb, machine.id, 5),
+  ]);
   const qrPath = buildMachineQrPath(machine.qrToken);
   const qrUrl = buildMachineQrUrl(machine.qrToken, requestHeaders);
   const qrSvg = await generateCachedQrSvg(qrUrl, 512);
@@ -162,6 +171,15 @@ async function MachineDetailContent({ params }: MachineDetailPageProps) {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
+            {!isArchived ? (
+              <Button asChild variant="destructive">
+                <Link href={`/panel/arizalar/yeni?makine=${encodeURIComponent(machine.id)}`}>
+                  <TriangleAlert aria-hidden="true" className="size-4" />
+                  <span>Arıza Bildir</span>
+                </Link>
+              </Button>
+            ) : null}
+
             <Button asChild variant="secondary">
               <Link href={`/panel/makineler/qr-etiketler?makine=${encodeURIComponent(machine.id)}`}>
                 <Printer aria-hidden="true" className="size-4" />
@@ -366,16 +384,67 @@ async function MachineDetailContent({ params }: MachineDetailPageProps) {
                 </div>
               </div>
 
-              <EmptyState
-                icon={ShieldAlert}
-                title="Detaylı geçmiş modülü hazırlanıyor"
-                description={
-                  machine.totalFaultCount > 0 || machine.maintenanceLogCount > 0
-                    ? `Bu makineye bağlı ${machine.totalFaultCount} arıza ve ${machine.maintenanceLogCount} bakım kaydı bulunuyor. Ayrıntılı zaman çizelgesi ve arıza yönetimi sonraki fazlarda bu karta eklenecektir.`
-                    : "Makineye ait arıza bildirimleri, teknisyen onarım kayıtları ve periyodik bakım geçmişi sonraki fazlarda bu alanda listelenecektir."
-                }
-                className="py-8"
-              />
+              {recentFaults.length > 0 ? (
+                <div className="space-y-3">
+                  <ul className="space-y-2.5" aria-label="Makinenin son arıza bildirimleri">
+                    {recentFaults.map((fault) => (
+                      <li key={fault.id}>
+                        <Link
+                          href={`/panel/arizalar/${fault.id}`}
+                          className="block rounded-lg border border-border bg-surface-muted/50 p-3 transition-colors hover:border-primary/40 hover:bg-surface-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                        >
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <FaultStatusBadge status={fault.status} />
+                            <FaultPriorityBadge priority={fault.priority} />
+                            {fault.machineStopped ? (
+                              <Badge variant="danger">
+                                <OctagonAlert aria-hidden="true" />
+                                <span>Durdu</span>
+                              </Badge>
+                            ) : null}
+                            {fault.photoCount > 0 ? (
+                              <Badge variant="neutral">
+                                <Camera aria-hidden="true" />
+                                <span>{fault.photoCount}</span>
+                              </Badge>
+                            ) : null}
+                          </div>
+                          <p className="mt-2 truncate text-sm font-semibold text-foreground">
+                            {fault.title}
+                          </p>
+                          <p className="mt-0.5 text-xs text-foreground-muted">
+                            {formatDateTimeTr(fault.startedAt)}
+                          </p>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                  <Button asChild variant="outline" className="w-full">
+                    <Link href={`/panel/arizalar?makine=${encodeURIComponent(machine.id)}`}>
+                      Bu Makinenin Tüm Arızalarını Gör
+                    </Link>
+                  </Button>
+                </div>
+              ) : (
+                <EmptyState
+                  icon={ShieldAlert}
+                  title="Henüz arıza kaydı yok"
+                  description="Bu makine için bildirilen arızalar burada listelenecektir."
+                  action={
+                    !isArchived ? (
+                      <Button asChild variant="destructive">
+                        <Link
+                          href={`/panel/arizalar/yeni?makine=${encodeURIComponent(machine.id)}`}
+                        >
+                          <TriangleAlert aria-hidden="true" className="size-4" />
+                          <span>Arıza Bildir</span>
+                        </Link>
+                      </Button>
+                    ) : undefined
+                  }
+                  className="py-8"
+                />
+              )}
             </CardContent>
           </Card>
         </div>

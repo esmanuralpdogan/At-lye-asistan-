@@ -25,7 +25,7 @@ Büyük (major) sürümler sabittir. Tam sürüm numaraları Faz 1 sonunda `npm 
 | Doğrulama | Zod | 4.x | 4.6.7 |
 | Kimlik doğrulama | Better Auth (veya Auth.js v5) | güncel | Better Auth 1.7.30 |
 | Yapay zekâ | @anthropic-ai/sdk, model: `claude-sonnet-5-5` | güncel | |
-| Görsel işleme | sharp | güncel | |
+| Görsel işleme | sharp | güncel | 0.35.6 |
 | QR | qrcode | güncel | 1.5.4 |
 | Grafik | Recharts | güncel | |
 | Test | Vitest, Playwright | güncel | |
@@ -50,7 +50,7 @@ Ayrıntılar `.cursor/rules/` klasöründeki kural dosyalarındadır. Her fazın
 | 5 | [Tasarım sistemi ve ana yerleşim](yol-haritasi/faz-5.md) | [x] |
 | 6 | [Makine envanteri](yol-haritasi/faz-6.md) | [x] |
 | 7 | [QR kod üretimi ve okutma akışı](yol-haritasi/faz-7.md) | [x] |
-| 8 | [Arıza bildirimi (form + fotoğraf)](yol-haritasi/faz-8.md) | [ ] |
+| 8 | [Arıza bildirimi (form + fotoğraf)](yol-haritasi/faz-8.md) | [x] |
 | 9 | [Sesle arıza bildirimi](yol-haritasi/faz-9.md) | [ ] |
 | 10 | [Yapay zekâ arıza analizi](yol-haritasi/faz-10.md) | [ ] |
 | 11 | [Arıza iş akışı (teknisyen)](yol-haritasi/faz-11.md) | [ ] |

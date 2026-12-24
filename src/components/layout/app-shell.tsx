@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Cog, LayoutDashboard, Palette, Users, Wrench } from "lucide-react";
+import { Cog, LayoutDashboard, Palette, TriangleAlert, Users, Wrench } from "lucide-react";
 import type { UserRole } from "@/generated/prisma/enums";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { RoleBadge } from "@/components/ui/role-badge";
@@ -36,6 +36,7 @@ type AppShellProps = {
 const NAV_ICONS: Record<NavIconKey, typeof LayoutDashboard> = {
   dashboard: LayoutDashboard,
   machines: Cog,
+  faults: TriangleAlert,
   users: Users,
   palette: Palette,
 };

@@ -210,6 +210,7 @@ model Fault {
   category        FaultCategory @default(OTHER)
   priority        FaultPriority @default(MEDIUM)
   status          FaultStatus   @default(OPEN)
+  machineStopped  Boolean       @default(false) @map("machine_stopped")
   isRecurring     Boolean       @default(false) @map("is_recurring")
   startedAt       DateTime      @default(now()) @map("started_at")
   resolvedAt      DateTime?     @map("resolved_at")

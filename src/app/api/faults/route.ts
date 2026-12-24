@@ -1,0 +1,310 @@
+import { revalidatePath } from "next/cache";
+import { NextResponse, type NextRequest } from "next/server";
+import { FaultStatus, MachineStatus, MediaType } from "@/generated/prisma/enums";
+import {
+  faultReportFormSchema,
+  MAX_FAULT_PHOTOS,
+} from "@/lib/validation/faults";
+import { buildFaultMediaUrl } from "@/server/faults";
+import {
+  ImageUploadValidationError,
+  validateAndProcessFaultImage,
+  type ProcessedFaultImage,
+} from "@/server/image-processing";
+import { checkRateLimit } from "@/server/rate-limit";
+import { getServerSession } from "@/server/session";
+import {
+  deletePrivateUpload,
+  generateFaultImageStorageKey,
+  savePrivateUpload,
+} from "@/server/storage";
+import { createTenantDb } from "@/server/tenant-db";
+
+function getFormString(formData: FormData, key: string): string {
+  const value = formData.get(key);
+  return typeof value === "string" ? value : "";
+}
+
+function extractPhotoFiles(formData: FormData): File[] {
+  const entries = formData.getAll("photos");
+  const files: File[] = [];
+  for (const entry of entries) {
+    if (entry instanceof File && (entry.size > 0 || entry.name.length > 0)) {
+      files.push(entry);
+    }
+  }
+  return files;
+}
+
+/**
+ * Yeni arıza bildirimi ve fotoğraf yükleme uç noktası.
+ * - Oturum zorunludur; tüm aktif roller (Operatör, Teknisyen, Yönetici) arıza bildirebilir.
+ * - Makine kiracı izolasyonuyla doğrulanır; başka işletmenin makinesine bildirim açılamaz.
+ * - Fotoğraflar sunucuda boyut, MIME, yürütülebilir dosya ve magic-byte kontrolünden geçer,
+ *   `sharp` ile en fazla 1600px WebP'ye küçültülür, EXIF/GPS bilgisi silinir ve rastgele adla
+ *   `public/` dışındaki özel dizine kaydedilir.
+ */
+export async function POST(request: NextRequest) {
+  const session = await getServerSession();
+  if (!session) {
+    return NextResponse.json(
+      { error: "Arıza bildirmek için oturum açmanız gerekiyor." },
+      { status: 401, headers: { "Cache-Control": "no-store" } }
+    );
+  }
+
+  const organizationId = session.user.organizationId;
+
+  const rateCheck = checkRateLimit(`fault-create:${organizationId}:${session.user.id}`, {
+    max: 30,
+    windowMs: 15 * 60 * 1000,
+  });
+
+  if (!rateCheck.allowed) {
+    return NextResponse.json(
+      {
+        error:
+          "Kısa sürede çok fazla arıza bildirimi gönderildi. Lütfen birkaç dakika bekleyip tekrar deneyin.",
+      },
+      {
+        status: 429,
+        headers: {
+          "Cache-Control": "no-store",
+          "Retry-After": String(rateCheck.retryAfterSeconds),
+        },
+      }
+    );
+  }
+
+  let formData: FormData;
+  try {
+    formData = await request.formData();
+  } catch {
+    return NextResponse.json(
+      {
+        error:
+          "Form verisi okunamadı. Fotoğrafların boyutunu kontrol edip tekrar göndermeyi deneyin.",
+      },
+      { status: 400, headers: { "Cache-Control": "no-store" } }
+    );
+  }
+
+  const rawInput = {
+    machineId: getFormString(formData, "machineId"),
+    title: getFormString(formData, "title"),
+    description: getFormString(formData, "description"),
+    priority: getFormString(formData, "priority"),
+    machineStopped: getFormString(formData, "machineStopped"),
+    startedAt: getFormString(formData, "startedAt"),
+  };
+
+  const parsed = faultReportFormSchema.safeParse(rawInput);
+  if (!parsed.success) {
+    return NextResponse.json(
+      {
+        error: "Lütfen formdaki işaretli alanları kontrol edin.",
+        fieldErrors: parsed.error.flatten().fieldErrors,
+      },
+      { status: 400, headers: { "Cache-Control": "no-store" } }
+    );
+  }
+
+  const photoFiles = extractPhotoFiles(formData);
+  if (photoFiles.length > MAX_FAULT_PHOTOS) {
+    return NextResponse.json(
+      {
+        error: `Tek bildirimde en fazla ${MAX_FAULT_PHOTOS} fotoğraf yüklenebilir.`,
+        fieldErrors: {
+          photos: [`En fazla ${MAX_FAULT_PHOTOS} fotoğraf ekleyebilirsiniz.`],
+        },
+      },
+      { status: 400, headers: { "Cache-Control": "no-store" } }
+    );
+  }
+
+  const data = parsed.data;
+  const tenantDb = createTenantDb(organizationId);
+
+  const machine = await tenantDb.machine.findUnique({
+    where: { id: data.machineId },
+    select: {
+      id: true,
+      code: true,
+      name: true,
+      location: true,
+      status: true,
+      archivedAt: true,
+      qrToken: true,
+    },
+  });
+
+  if (!machine) {
+    return NextResponse.json(
+      {
+        error: "Seçilen makine işletmenizde bulunamadı.",
+        fieldErrors: {
+          machineId: ["Geçerli bir makine seçin."],
+        },
+      },
+      { status: 404, headers: { "Cache-Control": "no-store" } }
+    );
+  }
+
+  if (machine.archivedAt) {
+    return NextResponse.json(
+      {
+        error: "Arşivlenmiş makineler için yeni arıza bildirimi oluşturulamaz.",
+        fieldErrors: {
+          machineId: ["Bu makine arşivlenmiş durumda. Aktif bir makine seçin."],
+        },
+      },
+      { status: 400, headers: { "Cache-Control": "no-store" } }
+    );
+  }
+
+  // Tüm fotoğrafları önce sunucuda doğrula ve sharp ile WebP'ye dönüştür
+  const processedImages: Array<{ storageKey: string; image: ProcessedFaultImage }> = [];
+  for (let index = 0; index < photoFiles.length; index += 1) {
+    const file = photoFiles[index];
+    try {
+      const image = await validateAndProcessFaultImage(file);
+      const storageKey = generateFaultImageStorageKey(organizationId);
+      processedImages.push({ storageKey, image });
+    } catch (error) {
+      const message =
+        error instanceof ImageUploadValidationError
+          ? error.message
+          : "Fotoğraflardan biri doğrulanamadı. Lütfen geçerli bir görsel seçin.";
+      return NextResponse.json(
+        {
+          error: message,
+          fieldErrors: {
+            photos: [`${index + 1}. fotoğraf: ${message}`],
+          },
+        },
+        { status: 400, headers: { "Cache-Control": "no-store" } }
+      );
+    }
+  }
+
+  // İşlenen WebP dosyalarını özel dizine yaz (veritabanı hatası olursa geri silinir)
+  const writtenStorageKeys: string[] = [];
+  try {
+    for (const item of processedImages) {
+      await savePrivateUpload(item.storageKey, organizationId, item.image.buffer);
+      writtenStorageKeys.push(item.storageKey);
+    }
+
+    const createdFault = await tenantDb.fault.create({
+      data: {
+        organizationId,
+        machineId: machine.id,
+        reportedById: session.user.id,
+        title: data.title,
+        description: data.description,
+        priority: data.priority,
+        status: FaultStatus.OPEN,
+        machineStopped: data.machineStopped,
+        startedAt: data.startedAt,
+        media:
+          processedImages.length > 0
+            ? {
+                create: processedImages.map((item) => ({
+                  organizationId,
+                  type: MediaType.IMAGE,
+                  storageKey: item.storageKey,
+                  mimeType: item.image.mimeType,
+                  sizeBytes: item.image.sizeBytes,
+                  width: item.image.width,
+                  height: item.image.height,
+                })),
+              }
+            : undefined,
+      },
+      select: {
+        id: true,
+        title: true,
+        description: true,
+        priority: true,
+        status: true,
+        machineStopped: true,
+        startedAt: true,
+        createdAt: true,
+        media: {
+          orderBy: [{ createdAt: "asc" }],
+          select: {
+            id: true,
+            mimeType: true,
+            sizeBytes: true,
+            width: true,
+            height: true,
+          },
+        },
+      },
+    });
+
+    let updatedMachineStatus = machine.status;
+    if (data.machineStopped && machine.status !== MachineStatus.FAULTY) {
+      await tenantDb.machine.update({
+        where: { id: machine.id },
+        data: { status: MachineStatus.FAULTY },
+      });
+      updatedMachineStatus = MachineStatus.FAULTY;
+    }
+
+    revalidatePath("/panel");
+    revalidatePath("/panel/arizalar");
+    revalidatePath("/panel/makineler");
+    revalidatePath(`/panel/makineler/${machine.id}`);
+    revalidatePath(`/m/${machine.qrToken}`);
+
+    return NextResponse.json(
+      {
+        fault: {
+          id: createdFault.id,
+          title: createdFault.title,
+          description: createdFault.description,
+          priority: createdFault.priority,
+          status: createdFault.status,
+          machineStopped: createdFault.machineStopped,
+          startedAt: createdFault.startedAt.toISOString(),
+          createdAt: createdFault.createdAt.toISOString(),
+          machine: {
+            id: machine.id,
+            code: machine.code,
+            name: machine.name,
+            location: machine.location,
+            status: updatedMachineStatus,
+          },
+          media: createdFault.media.map((item) => ({
+            id: item.id,
+            mimeType: item.mimeType,
+            sizeBytes: item.sizeBytes,
+            width: item.width,
+            height: item.height,
+            url: buildFaultMediaUrl(item.id),
+          })),
+        },
+      },
+      { status: 201, headers: { "Cache-Control": "no-store" } }
+    );
+  } catch (error) {
+    // Herhangi bir yazma/veritabanı hatasında yetim dosyaları temizle
+    await Promise.all(
+      writtenStorageKeys.map((key) => deletePrivateUpload(key, organizationId))
+    );
+
+    console.error(
+      "Arıza bildirimi kaydı sırasında beklenmeyen hata:",
+      error instanceof Error ? error.name : "UnknownError"
+    );
+
+    return NextResponse.json(
+      {
+        error:
+          "Arıza bildirimi kaydedilirken bir sunucu hatası oluştu. Form bilgileriniz korundu, lütfen tekrar deneyin.",
+      },
+      { status: 500, headers: { "Cache-Control": "no-store" } }
+    );
+  }
+}

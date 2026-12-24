@@ -1,7 +1,9 @@
 import { Suspense, type ReactNode } from "react";
 import { LogoutButton } from "@/components/auth/logout-button";
 import { AppShell } from "@/components/layout/app-shell";
+import { NotificationBell } from "@/components/notifications/notification-bell";
 import { Skeleton } from "@/components/ui/skeleton";
+import { getNotificationBellData } from "@/server/notifications";
 import { requireTenantSession } from "@/server/tenant-db";
 
 function PanelShellSkeleton() {
@@ -32,7 +34,8 @@ function PanelShellSkeleton() {
 }
 
 async function AuthenticatedPanelShell({ children }: { children: ReactNode }) {
-  const { session } = await requireTenantSession("/panel");
+  const { session, tenantDb } = await requireTenantSession("/panel");
+  const bellData = await getNotificationBellData(tenantDb, session.user.id, 10);
 
   return (
     <AppShell
@@ -43,6 +46,10 @@ async function AuthenticatedPanelShell({ children }: { children: ReactNode }) {
         email: session.user.email,
         role: session.user.role,
       }}
+      notificationSlot={<NotificationBell initialData={bellData} popoverSide="bottom" />}
+      desktopNotificationSlot={
+        <NotificationBell initialData={bellData} popoverSide="right" />
+      }
       headerAction={<LogoutButton compact />}
       sidebarFooterAction={<LogoutButton />}
     >

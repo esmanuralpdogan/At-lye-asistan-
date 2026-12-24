@@ -27,6 +27,8 @@ const TENANT_SCOPED_MODELS = new Set<string>([
   "MaintenanceLog",
   "MaintenancePlan",
   "Notification",
+  "NotificationPreference",
+  "MaintenanceReminderDelivery",
 ]);
 
 const GENERAL_WHERE_OPERATIONS = new Set<string>([

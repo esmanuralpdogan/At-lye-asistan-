@@ -100,9 +100,11 @@ model Organization {
   faultStatusHistory FaultStatusHistory[]
   faultMedia         FaultMedia[]
   aiAnalyses       AiAnalysis[]
-  maintenanceLogs  MaintenanceLog[]
-  maintenancePlans MaintenancePlan[]
-  notifications    Notification[]
+  maintenanceLogs         MaintenanceLog[]
+  maintenancePlans        MaintenancePlan[]
+  notifications           Notification[]
+  notificationPreferences NotificationPreference[]
+  reminderDeliveries      MaintenanceReminderDelivery[]
 
   @@index([createdAt])
   @@map("organizations")
@@ -129,11 +131,13 @@ model User {
   faultStatusChanges  FaultStatusHistory[] @relation("FaultStatusChanges")
   approvedAiAnalyses  AiAnalysis[]         @relation("ApprovedAiAnalyses")
   aiAnalysisFeedbacks AiAnalysis[]         @relation("AiAnalysisFeedbacks")
-  sentInvitations    Invitation[]     @relation("SentInvitations")
-  maintenanceLogs    MaintenanceLog[]
-  notifications      Notification[]
-  sessions           Session[]
-  accounts           Account[]
+  sentInvitations        Invitation[]                  @relation("SentInvitations")
+  maintenanceLogs        MaintenanceLog[]
+  notifications          Notification[]
+  notificationPreference NotificationPreference?
+  reminderDeliveries     MaintenanceReminderDelivery[]
+  sessions               Session[]
+  accounts               Account[]
 
   @@index([organizationId])
   @@index([organizationId, role])
@@ -371,7 +375,9 @@ model MaintenancePlan {
   createdAt       DateTime     @default(now()) @map("created_at")
   updatedAt       DateTime     @updatedAt @map("updated_at")
 
-  logs MaintenanceLog[]
+  logs               MaintenanceLog[]
+  notifications      Notification[]
+  reminderDeliveries MaintenanceReminderDelivery[]
 
   @@index([organizationId])
   @@index([machineId])
@@ -390,18 +396,64 @@ model Notification {
   machine        Machine?         @relation(fields: [machineId], references: [id], onDelete: SetNull)
   faultId        String?          @map("fault_id")
   fault          Fault?           @relation(fields: [faultId], references: [id], onDelete: SetNull)
+  planId         String?          @map("plan_id")
+  plan           MaintenancePlan? @relation(fields: [planId], references: [id], onDelete: SetNull)
   type           NotificationType
   title          String
   message        String           @db.Text
+  dedupKey       String?          @map("dedup_key")
   isRead         Boolean          @default(false) @map("is_read")
   readAt         DateTime?        @map("read_at")
   createdAt      DateTime         @default(now()) @map("created_at")
 
+  @@unique([organizationId, userId, dedupKey])
   @@index([organizationId])
   @@index([machineId])
+  @@index([planId])
   @@index([createdAt])
   @@index([organizationId, userId, isRead, createdAt])
   @@map("notifications")
+}
+
+model NotificationPreference {
+  id                      String       @id @default(cuid())
+  organizationId          String       @map("organization_id")
+  organization            Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  userId                  String       @unique @map("user_id")
+  user                    User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  inAppMaintenanceDue     Boolean      @default(true) @map("in_app_maintenance_due")
+  inAppMaintenanceOverdue Boolean      @default(true) @map("in_app_maintenance_overdue")
+  inAppFaultAlerts        Boolean      @default(true) @map("in_app_fault_alerts")
+  emailEnabled            Boolean      @default(true) @map("email_enabled")
+  emailMaintenanceDue     Boolean      @default(true) @map("email_maintenance_due")
+  emailMaintenanceOverdue Boolean      @default(true) @map("email_maintenance_overdue")
+  reminderDaysBefore      Int          @default(7) @map("reminder_days_before")
+  createdAt               DateTime     @default(now()) @map("created_at")
+  updatedAt               DateTime     @updatedAt @map("updated_at")
+
+  @@index([organizationId])
+  @@index([organizationId, userId])
+  @@map("notification_preferences")
+}
+
+model MaintenanceReminderDelivery {
+  id             String           @id @default(cuid())
+  organizationId String           @map("organization_id")
+  organization   Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  userId         String           @map("user_id")
+  user           User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  planId         String           @map("plan_id")
+  plan           MaintenancePlan  @relation(fields: [planId], references: [id], onDelete: Cascade)
+  type           NotificationType
+  channel        String
+  dedupKey       String           @map("dedup_key")
+  deliveredAt    DateTime         @default(now()) @map("delivered_at")
+
+  @@unique([organizationId, userId, channel, dedupKey])
+  @@index([organizationId])
+  @@index([planId])
+  @@index([deliveredAt])
+  @@map("maintenance_reminder_deliveries")
 }
 
 model Session {

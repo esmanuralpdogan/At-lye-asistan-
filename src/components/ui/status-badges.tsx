@@ -4,11 +4,14 @@ import {
   Archive,
   ArrowDown,
   ArrowUp,
+  Bell,
   CalendarCheck2,
+  CalendarClock,
   CheckCircle2,
   CircleAlert,
   CircleHelp,
   ClipboardCheck,
+  Clock,
   Minus,
   PauseCircle,
   Repeat2,
@@ -26,6 +29,7 @@ import {
   MachineCriticality,
   MachineStatus,
   MaintenanceType,
+  NotificationType,
 } from "@/generated/prisma/enums";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -35,7 +39,12 @@ import {
   MACHINE_CRITICALITY_LABELS,
   MACHINE_STATUS_LABELS,
   MAINTENANCE_TYPE_LABELS,
+  NOTIFICATION_TYPE_LABELS,
 } from "@/lib/domain-labels";
+import {
+  formatDueCountdownTr,
+  type MaintenancePlanDueStatus,
+} from "@/lib/maintenance-schedule";
 
 type SemanticBadgeVariant = NonNullable<ComponentProps<typeof Badge>["variant"]>;
 
@@ -83,6 +92,23 @@ const MAINTENANCE_TYPE_META: Record<MaintenanceType, BadgeMeta> = {
   [MaintenanceType.CORRECTIVE]: { variant: "success", Icon: CheckCircle2 },
   [MaintenanceType.PREVENTIVE]: { variant: "info", Icon: CalendarCheck2 },
   [MaintenanceType.INSPECTION]: { variant: "neutral", Icon: ClipboardCheck },
+};
+
+const MAINTENANCE_DUE_META: Record<MaintenancePlanDueStatus, BadgeMeta> = {
+  OVERDUE: { variant: "danger", Icon: AlertOctagon },
+  DUE_TODAY: { variant: "warning", Icon: Clock },
+  UPCOMING: { variant: "warning", Icon: CalendarClock },
+  SCHEDULED: { variant: "info", Icon: CalendarCheck2 },
+  INACTIVE: { variant: "neutral", Icon: PauseCircle },
+};
+
+const NOTIFICATION_TYPE_META: Record<NotificationType, BadgeMeta> = {
+  [NotificationType.MAINTENANCE_OVERDUE]: { variant: "danger", Icon: AlertOctagon },
+  [NotificationType.MAINTENANCE_DUE]: { variant: "warning", Icon: CalendarClock },
+  [NotificationType.RECURRING_FAULT]: { variant: "danger", Icon: Repeat2 },
+  [NotificationType.FAULT_CREATED]: { variant: "info", Icon: TriangleAlert },
+  [NotificationType.FAULT_ASSIGNED]: { variant: "info", Icon: Wrench },
+  [NotificationType.FAULT_STATUS_CHANGED]: { variant: "neutral", Icon: Bell },
 };
 
 /**
@@ -236,6 +262,52 @@ export function MaintenanceTypeBadge({
 }) {
   const { variant, Icon } = MAINTENANCE_TYPE_META[type];
   const label = MAINTENANCE_TYPE_LABELS[type] ?? type;
+
+  return (
+    <Badge variant={variant} className={className}>
+      <Icon aria-hidden="true" />
+      <span>{label}</span>
+    </Badge>
+  );
+}
+
+/**
+ * Periyodik bakım planı zamanlama durumu rozeti (gecikti, bugün, yaklaşıyor, planlı, pasif).
+ */
+export function MaintenancePlanDueBadge({
+  status,
+  daysUntilDue,
+  overdueDays,
+  className,
+}: {
+  status: MaintenancePlanDueStatus;
+  daysUntilDue: number;
+  overdueDays: number;
+  className?: string;
+}) {
+  const { variant, Icon } = MAINTENANCE_DUE_META[status];
+  const label = formatDueCountdownTr(status, daysUntilDue, overdueDays);
+
+  return (
+    <Badge variant={variant} className={className}>
+      <Icon aria-hidden="true" />
+      <span>{label}</span>
+    </Badge>
+  );
+}
+
+/**
+ * Bildirim türü rozeti: renk, ikon ve Türkçe etiket birlikte gösterilir.
+ */
+export function NotificationTypeBadge({
+  type,
+  className,
+}: {
+  type: NotificationType;
+  className?: string;
+}) {
+  const { variant, Icon } = NOTIFICATION_TYPE_META[type];
+  const label = NOTIFICATION_TYPE_LABELS[type] ?? type;
 
   return (
     <Badge variant={variant} className={className}>

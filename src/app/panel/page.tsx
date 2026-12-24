@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import {
+  Bell,
   Building2,
+  CalendarClock,
   ClipboardCheck,
   Cog,
   Palette,
@@ -24,6 +26,7 @@ import {
 import { RoleBadge } from "@/components/ui/role-badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { isAdminRole, isTechnicianOrAdmin, USER_ROLE_DESCRIPTIONS } from "@/lib/roles";
+import { getMaintenancePlanSummary } from "@/server/maintenance-plans";
 import { requireTenantSession } from "@/server/tenant-db";
 
 export const metadata: Metadata = {
@@ -48,8 +51,13 @@ async function ProtectedPanelContent() {
   const canManageUsers = isAdminRole(session.user.role);
   const canManageWorkflow = isTechnicianOrAdmin(session.user.role);
 
-  const [machineCount, openFaultCount, myAssignedActiveCount, activeUserCount] =
-    await Promise.all([
+  const [
+    machineCount,
+    openFaultCount,
+    myAssignedActiveCount,
+    activeUserCount,
+    maintenanceSummary,
+  ] = await Promise.all([
       tenantDb.machine.count({ where: { archivedAt: null } }),
       tenantDb.fault.count({
         where: {
@@ -71,6 +79,7 @@ async function ProtectedPanelContent() {
       canManageUsers
         ? tenantDb.user.count({ where: { isActive: true } })
         : Promise.resolve(null),
+      getMaintenancePlanSummary(tenantDb),
     ]);
 
   return (
@@ -117,6 +126,16 @@ async function ProtectedPanelContent() {
                 </strong>
               </p>
             ) : null}
+            <p className="text-sm text-foreground-muted">
+              Periyodik bakım durumu:{" "}
+              <strong className="font-mono text-base text-status-danger">
+                {maintenanceSummary.overdueCount} geciken
+              </strong>{" "}
+              ·{" "}
+              <strong className="font-mono text-base text-status-warning">
+                {maintenanceSummary.upcomingCount} yaklaşan
+              </strong>
+            </p>
           </CardContent>
           <CardFooter className="flex flex-wrap gap-2">
             <Button asChild variant="destructive">
@@ -133,6 +152,12 @@ async function ProtectedPanelContent() {
                 </Link>
               </Button>
             ) : null}
+            <Button asChild variant="outline">
+              <Link href="/panel/bakim">
+                <CalendarClock aria-hidden="true" className="size-4" />
+                <span>Periyodik Bakım</span>
+              </Link>
+            </Button>
             <Button asChild variant="outline">
               <Link href="/panel/makineler">
                 <Cog aria-hidden="true" className="size-4" />
@@ -158,6 +183,14 @@ async function ProtectedPanelContent() {
               {USER_ROLE_DESCRIPTIONS[session.user.role]}
             </p>
           </CardContent>
+          <CardFooter>
+            <Button asChild variant="outline">
+              <Link href="/panel/bildirimler">
+                <Bell aria-hidden="true" className="size-4" />
+                <span>Bildirimler ve Tercihler</span>
+              </Link>
+            </Button>
+          </CardFooter>
         </Card>
       </div>
 

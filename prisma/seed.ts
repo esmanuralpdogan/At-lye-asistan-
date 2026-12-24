@@ -259,6 +259,8 @@ async function main() {
 
     const cncMachine = machines[0];
     const latheMachine = machines[1];
+    const pressMachine = machines[2];
+    const laserMachine = machines[3];
     const compressorMachine = machines[4];
 
     // 4. Örnek arıza, yapay zekâ analizi, bakım planı, bakım geçmişi ve bildirim (idempotent)
@@ -651,6 +653,50 @@ async function main() {
           performedAt: new Date(Date.now() - 25 * 24 * 60 * 60 * 1000),
         },
       });
+    }
+
+    // Faz 13 demo planları: geciken (PRS-03) ve ileri tarihli planlı (LZR-04) bakım planları (idempotent)
+    const extraMaintenancePlans = [
+      {
+        machineId: pressMachine.id,
+        title: "Hidrolik Yağ Basıncı ve Keçe Kontrolü",
+        description:
+          "Hidrolik yağ seviyesini, basınç regülatörünü ve silindir keçelerinde sızıntı olup olmadığını kontrol et.",
+        intervalDays: 30,
+        lastCompletedAt: new Date(nowMs - 34 * dayMs),
+        nextDueAt: new Date(nowMs - 4 * dayMs),
+        isActive: true,
+      },
+      {
+        machineId: laserMachine.id,
+        title: "Optik Lens ve Kesim Nozulu Bakımı",
+        description:
+          "Koruyucu camı, odak lensini ve kesim nozulunu temizle; soğutma suyu iletkenliğini ölç.",
+        intervalDays: 90,
+        lastCompletedAt: new Date(nowMs - 20 * dayMs),
+        nextDueAt: new Date(nowMs + 70 * dayMs),
+        isActive: true,
+      },
+    ];
+
+    for (const planSpec of extraMaintenancePlans) {
+      const existingExtraPlan = await prisma.maintenancePlan.findFirst({
+        where: {
+          organizationId: organization.id,
+          machineId: planSpec.machineId,
+          title: planSpec.title,
+        },
+        select: { id: true },
+      });
+
+      if (!existingExtraPlan) {
+        await prisma.maintenancePlan.create({
+          data: {
+            organizationId: organization.id,
+            ...planSpec,
+          },
+        });
+      }
     }
 
     console.info(

@@ -1,6 +1,13 @@
 import { UserRole } from "@/generated/prisma/enums";
 
-export type NavIconKey = "dashboard" | "machines" | "faults" | "tasks" | "users" | "palette";
+export type NavIconKey =
+  | "dashboard"
+  | "machines"
+  | "faults"
+  | "tasks"
+  | "maintenance"
+  | "users"
+  | "palette";
 
 export type NavItem = {
   href: string;
@@ -11,6 +18,8 @@ export type NavItem = {
   roles?: ReadonlyArray<UserRole>;
   /** Tam eşleşme gerekiyorsa true (ör. /panel alt sayfalarda aktif görünmesin). */
   exact?: boolean;
+  /** Mobil alt gezinme çubuğunda kalabalık yapmaması için gizlenebilir (yan menüde kalır). */
+  hideOnMobileNav?: boolean;
 };
 
 /**
@@ -46,6 +55,12 @@ export const APP_NAV_ITEMS: ReadonlyArray<NavItem> = [
     roles: [UserRole.TECHNICIAN, UserRole.ADMIN],
   },
   {
+    href: "/panel/bakim",
+    label: "Periyodik Bakım",
+    shortLabel: "Bakım",
+    icon: "maintenance",
+  },
+  {
     href: "/panel/kullanicilar",
     label: "Kullanıcılar",
     shortLabel: "Ekip",
@@ -57,6 +72,7 @@ export const APP_NAV_ITEMS: ReadonlyArray<NavItem> = [
     label: "Tasarım Sistemi",
     shortLabel: "Tasarım",
     icon: "palette",
+    hideOnMobileNav: true,
   },
 ];
 

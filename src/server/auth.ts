@@ -1,9 +1,8 @@
-import { mkdir, writeFile } from "node:fs/promises";
-import path from "node:path";
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { nextCookies } from "better-auth/next-js";
 import { db } from "@/server/db";
+import { sendPasswordResetEmail } from "@/server/email";
 
 const isProduction = process.env.NODE_ENV === "production";
 const appUrl = process.env.APP_URL ?? "http://localhost:3000";
@@ -21,31 +20,11 @@ function getAuthSecret(): string {
 }
 
 async function deliverPasswordResetLink(email: string, resetUrl: string): Promise<void> {
-  // Faz 13'te Resend/SMTP entegrasyonu eklendiğinde e-posta doğrudan buradan gönderilecektir.
-  if (process.env.NODE_ENV === "development") {
-    const previewPath = path.join(process.cwd(), ".next", "dev-password-reset.json");
-    await mkdir(path.dirname(previewPath), { recursive: true });
-    await writeFile(
-      previewPath,
-      JSON.stringify(
-        {
-          email,
-          resetUrl,
-          createdAt: new Date().toISOString(),
-        },
-        null,
-        2
-      ),
-      "utf8"
-    );
-    console.info(
-      "[DEV] Parola sıfırlama bağlantısı .next/dev-password-reset.json dosyasına yazıldı."
-    );
-    return;
+  const result = await sendPasswordResetEmail(email, resetUrl);
+  if (!result.delivered) {
+    // Hassas sıfırlama token'ı hiçbir zaman loglanmaz.
+    console.warn(`Parola sıfırlama e-postası gönderilemedi: ${result.error}`);
   }
-
-  // Canlı ortamda e-posta sağlayıcısı yapılandırılmadıysa hassas token loglanmaz.
-  console.warn("Parola sıfırlama e-posta sağlayıcısı henüz yapılandırılmadı (Faz 13).");
 }
 
 export const auth = betterAuth({

@@ -19,6 +19,7 @@ import { MachineArchiveAction } from "@/components/machines/machine-archive-acti
 import { MachineHistoryTimeline } from "@/components/machines/machine-history-timeline";
 import { MachineQrCard } from "@/components/machines/machine-qr-card";
 import { RecurringFaultBanner } from "@/components/machines/recurring-fault-banner";
+import { MachineMaintenancePlansCard } from "@/components/maintenance/machine-maintenance-plans-card";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -47,7 +48,9 @@ import {
   getMachineReliabilityMetrics,
   getMachineTimelinePage,
 } from "@/server/machine-history";
+import { listMaintenancePlansForMachine } from "@/server/maintenance-plans";
 import { getMachineDetailById } from "@/server/machines";
+import { getEffectiveNotificationPreferences } from "@/server/notifications";
 import { generateCachedQrSvg } from "@/server/qr-code";
 import { buildMachineQrPath, buildMachineQrUrl } from "@/server/qr-tokens";
 import { requireTenantSession } from "@/server/tenant-db";
@@ -113,12 +116,13 @@ async function MachineDetailContent({
     notFound();
   }
 
-  const [requestHeaders, reliability] = await Promise.all([
+  const [requestHeaders, reliability, userPrefs] = await Promise.all([
     headers(),
     getMachineReliabilityMetrics(tenantDb, machine.id),
+    getEffectiveNotificationPreferences(tenantDb, session.user.id, session.user.role),
   ]);
 
-  const [initialTimelinePage, qrSvg] = await Promise.all([
+  const [initialTimelinePage, qrSvg, maintenancePlans] = await Promise.all([
     getMachineTimelinePage(
       tenantDb,
       machine.id,
@@ -126,6 +130,11 @@ async function MachineDetailContent({
       reliability.recurringPatterns.map((pattern) => pattern.category)
     ),
     generateCachedQrSvg(buildMachineQrUrl(machine.qrToken, requestHeaders), 512),
+    listMaintenancePlansForMachine(
+      tenantDb,
+      machine.id,
+      userPrefs.reminderDaysBefore
+    ),
   ]);
 
   const qrPath = buildMachineQrPath(machine.qrToken);
@@ -430,6 +439,19 @@ async function MachineDetailContent({
           />
         </div>
       </div>
+
+      {/* Makineye Tanımlı Periyodik Bakım Planları (Bildirimden Tek Dokunuşla Hedef) */}
+      <MachineMaintenancePlansCard
+        machine={{
+          id: machine.id,
+          code: machine.code,
+          name: machine.name,
+          location: machine.location,
+        }}
+        isArchived={isArchived}
+        canManage={canExportCsv}
+        plans={maintenancePlans}
+      />
 
       {/* Bakım ve Arıza Zaman Çizelgesi (Arama, Filtreleme, Sayfalama ve CSV Dışa Aktarma) */}
       <MachineHistoryTimeline

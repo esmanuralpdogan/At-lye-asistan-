@@ -29,7 +29,7 @@ Büyük (major) sürümler sabittir. Tam sürüm numaraları Faz 1 sonunda `npm 
 | QR | qrcode | güncel | 1.5.4 |
 | Grafik | Recharts | güncel | |
 | Test | Vitest, Playwright | güncel | |
-| E-posta | Resend veya SMTP | güncel | |
+| E-posta | Resend veya SMTP | güncel | Resend API (yerleşik fetch) |
 | Sunucu | Ubuntu LTS, Nginx, PM2, Certbot | 24.04 LTS | |
 
 ## Dört temel ilke (her fazda zorunlu)
@@ -55,7 +55,7 @@ Ayrıntılar `.cursor/rules/` klasöründeki kural dosyalarındadır. Her fazın
 | 10 | [Yapay zekâ arıza analizi](yol-haritasi/faz-10.md) | [x] |
 | 11 | [Arıza iş akışı (teknisyen)](yol-haritasi/faz-11.md) | [x] |
 | 12 | [Bakım geçmişi ve tekrar eden arıza tespiti](yol-haritasi/faz-12.md) | [x] |
-| 13 | [Periyodik bakım ve bildirimler](yol-haritasi/faz-13.md) | [ ] |
+| 13 | [Periyodik bakım ve bildirimler](yol-haritasi/faz-13.md) | [x] |
 | 14 | [Yönetici paneli](yol-haritasi/faz-14.md) | [ ] |
 | 15 | [Test ve güvenlik/performans sertleştirme](yol-haritasi/faz-15.md) | [ ] |
 | 16 | [Production hazırlığı](yol-haritasi/faz-16.md) | [ ] |

@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  CalendarClock,
   ClipboardCheck,
   Cog,
   LayoutDashboard,
@@ -35,6 +36,9 @@ type AppShellProps = {
   user: AppShellUser;
   /** İsteğe bağlı özel gezinme listesi (varsayılan olarak kullanıcının rolüne göre filtrelenir). */
   navItems?: ReadonlyArray<NavItem>;
+  /** Yan menü ve mobil üst çubukta gösterilecek bildirim zili bileşeni. */
+  notificationSlot?: ReactNode;
+  desktopNotificationSlot?: ReactNode;
   /** Yan menü ve mobil üst çubukta gösterilecek çıkış/oturum aksiyonu. */
   headerAction?: ReactNode;
   sidebarFooterAction?: ReactNode;
@@ -46,6 +50,7 @@ const NAV_ICONS: Record<NavIconKey, typeof LayoutDashboard> = {
   machines: Cog,
   faults: TriangleAlert,
   tasks: ClipboardCheck,
+  maintenance: CalendarClock,
   users: Users,
   palette: Palette,
 };
@@ -60,12 +65,15 @@ export function AppShell({
   organizationSector,
   user,
   navItems,
+  notificationSlot,
+  desktopNotificationSlot,
   headerAction,
   sidebarFooterAction,
   children,
 }: AppShellProps) {
   const pathname = usePathname();
   const visibleItems = navItems ?? getNavItemsForRole(user.role);
+  const mobileItems = visibleItems.filter((item) => !item.hideOnMobileNav);
 
   return (
     <div className="flex min-h-dvh flex-1 flex-col bg-surface-muted md:flex-row print:block print:min-h-0 print:bg-white">
@@ -82,21 +90,24 @@ export function AppShell({
         aria-label="Yan gezinme paneli"
         className="hidden md:sticky md:top-0 md:flex md:h-dvh md:w-68 md:shrink-0 md:flex-col md:border-r md:border-sidebar-border md:bg-sidebar md:text-sidebar-foreground print:hidden"
       >
-        <div className="flex items-center gap-3 border-b border-sidebar-border px-5 py-4">
-          <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-            <Wrench aria-hidden="true" className="size-5" />
+        <div className="flex items-center justify-between gap-2 border-b border-sidebar-border px-4 py-4">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+              <Wrench aria-hidden="true" className="size-5" />
+            </div>
+            <div className="min-w-0">
+              <Link
+                href="/panel"
+                className="block truncate text-sm font-semibold tracking-tight text-sidebar-foreground hover:text-primary"
+              >
+                Atölye Asistanı
+              </Link>
+              <p className="truncate text-xs text-muted-foreground" title={organizationName}>
+                {organizationName}
+              </p>
+            </div>
           </div>
-          <div className="min-w-0">
-            <Link
-              href="/panel"
-              className="block truncate text-sm font-semibold tracking-tight text-sidebar-foreground hover:text-primary"
-            >
-              Atölye Asistanı
-            </Link>
-            <p className="truncate text-xs text-muted-foreground" title={organizationName}>
-              {organizationName}
-            </p>
-          </div>
+          {desktopNotificationSlot ?? notificationSlot ?? null}
         </div>
 
         <nav aria-label="Ana menü" className="flex-1 space-y-1.5 overflow-y-auto px-3 py-4">
@@ -159,7 +170,8 @@ export function AppShell({
             </span>
           </Link>
 
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5">
+            {notificationSlot}
             <ThemeToggle variant="compact" />
             {headerAction}
           </div>
@@ -183,10 +195,10 @@ export function AppShell({
         <ul
           className="mx-auto grid max-w-md gap-1"
           style={{
-            gridTemplateColumns: `repeat(${Math.max(1, visibleItems.length)}, minmax(0, 1fr))`,
+            gridTemplateColumns: `repeat(${Math.max(1, mobileItems.length)}, minmax(0, 1fr))`,
           }}
         >
-          {visibleItems.map((item) => {
+          {mobileItems.map((item) => {
             const Icon = NAV_ICONS[item.icon];
             const active = isNavItemActive(pathname, item);
 

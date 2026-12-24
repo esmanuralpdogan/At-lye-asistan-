@@ -18,6 +18,27 @@ const dateTimeFormatter = new Intl.DateTimeFormat("tr-TR", {
   year: "numeric",
   hour: "2-digit",
   minute: "2-digit",
+  timeZone: "Europe/Istanbul",
+});
+
+const timeOnlyFormatter = new Intl.DateTimeFormat("tr-TR", {
+  hour: "2-digit",
+  minute: "2-digit",
+  timeZone: "Europe/Istanbul",
+});
+
+const istanbulDayKeyFormatter = new Intl.DateTimeFormat("en-CA", {
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  timeZone: "Europe/Istanbul",
+});
+
+const longDateTrFormatter = new Intl.DateTimeFormat("tr-TR", {
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+  timeZone: "Europe/Istanbul",
 });
 
 export function formatCurrencyTry(amount: number | null): string {
@@ -107,4 +128,43 @@ export function formatDurationMinutesTr(totalMinutes: number | null): string {
     parts.push(`${minutes} dakika`);
   }
   return parts.join(" ") || "1 dakikadan az";
+}
+
+export function formatTimeTr(iso: string | null): string {
+  if (!iso) {
+    return "—";
+  }
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) {
+    return "—";
+  }
+  return timeOnlyFormatter.format(date);
+}
+
+export function getIstanbulDateKey(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) {
+    return "0000-00-00";
+  }
+  return istanbulDayKeyFormatter.format(date);
+}
+
+export function formatTimelineDateGroupTr(dateKey: string, now = new Date()): string {
+  const todayKey = istanbulDayKeyFormatter.format(now);
+  const yesterdayKey = istanbulDayKeyFormatter.format(
+    new Date(now.getTime() - 24 * 60 * 60 * 1000)
+  );
+
+  const sampleDate = new Date(`${dateKey}T12:00:00+03:00`);
+  const formattedDate = Number.isNaN(sampleDate.getTime())
+    ? dateKey
+    : longDateTrFormatter.format(sampleDate);
+
+  if (dateKey === todayKey) {
+    return `Bugün — ${formattedDate}`;
+  }
+  if (dateKey === yesterdayKey) {
+    return `Dün — ${formattedDate}`;
+  }
+  return formattedDate;
 }

@@ -4,24 +4,21 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import {
+  Activity,
   Archive,
   ArrowLeft,
-  Calendar,
-  Camera,
   CircleDollarSign,
   ClipboardList,
-  Clock,
   MapPin,
-  OctagonAlert,
   Pencil,
   Printer,
-  ShieldAlert,
   TriangleAlert,
   Wrench,
 } from "lucide-react";
 import { MachineArchiveAction } from "@/components/machines/machine-archive-action";
+import { MachineHistoryTimeline } from "@/components/machines/machine-history-timeline";
 import { MachineQrCard } from "@/components/machines/machine-qr-card";
-import { Badge } from "@/components/ui/badge";
+import { RecurringFaultBanner } from "@/components/machines/recurring-fault-banner";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -30,19 +27,26 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
-  FaultPriorityBadge,
-  FaultStatusBadge,
   MachineArchivedBadge,
   MachineCriticalityBadge,
   MachineStatusBadge,
+  RecurringFaultBadge,
 } from "@/components/ui/status-badges";
 import { MACHINE_CRITICALITY_DESCRIPTIONS } from "@/lib/domain-labels";
-import { formatCurrencyTry, formatDateTimeTr, formatDateTr } from "@/lib/format";
-import { isAdminRole } from "@/lib/roles";
-import { getRecentFaultsForMachine } from "@/server/faults";
+import {
+  formatCurrencyTry,
+  formatDateTimeTr,
+  formatDateTr,
+  formatDurationMinutesTr,
+} from "@/lib/format";
+import { isAdminRole, isTechnicianOrAdmin } from "@/lib/roles";
+import { machineHistoryFilterSchema } from "@/lib/validation/machine-history";
+import {
+  getMachineReliabilityMetrics,
+  getMachineTimelinePage,
+} from "@/server/machine-history";
 import { getMachineDetailById } from "@/server/machines";
 import { generateCachedQrSvg } from "@/server/qr-code";
 import { buildMachineQrPath, buildMachineQrUrl } from "@/server/qr-tokens";
@@ -50,12 +54,23 @@ import { requireTenantSession } from "@/server/tenant-db";
 
 export const metadata: Metadata = {
   title: "Makine Kartı",
-  description: "Makine kimlik bilgileri, kritiklik seviyesi, saatlik duruş maliyeti ve bakım özeti.",
+  description:
+    "Makine kimlik bilgileri, kritiklik seviyesi, ortalama arızalar arası süre (MTBF) ve bakım zaman çizelgesi.",
 };
+
+type RawSearchParams = Record<string, string | string[] | undefined>;
 
 type MachineDetailPageProps = {
   params: Promise<{ id: string }>;
+  searchParams: Promise<RawSearchParams>;
 };
+
+function firstParam(value: string | string[] | undefined): string | undefined {
+  if (Array.isArray(value)) {
+    return value[0];
+  }
+  return value;
+}
 
 function MachineDetailSkeleton() {
   return (
@@ -71,37 +86,69 @@ function MachineDetailSkeleton() {
         <Skeleton className="h-72 w-full rounded-xl lg:col-span-7" />
         <Skeleton className="h-72 w-full rounded-xl lg:col-span-5" />
       </div>
+      <Skeleton className="h-96 w-full rounded-xl" />
     </div>
   );
 }
 
-async function MachineDetailContent({ params }: MachineDetailPageProps) {
-  const { id } = await params;
+async function MachineDetailContent({
+  params,
+  searchParams,
+}: MachineDetailPageProps) {
+  const [{ id }, rawParams] = await Promise.all([params, searchParams]);
   const { session, tenantDb } = await requireTenantSession(`/panel/makineler/${id}`);
   const isAdmin = isAdminRole(session.user.role);
+  const canExportCsv = isTechnicianOrAdmin(session.user.role);
+
+  const historyFilter = machineHistoryFilterSchema.parse({
+    q: firstParam(rawParams.q),
+    tur: firstParam(rawParams.tur),
+    kategori: firstParam(rawParams.kategori),
+    donem: firstParam(rawParams.donem),
+    tekrar: firstParam(rawParams.tekrar),
+  });
 
   const machine = await getMachineDetailById(tenantDb, id);
   if (!machine) {
     notFound();
   }
 
-  const [requestHeaders, recentFaults] = await Promise.all([
+  const [requestHeaders, reliability] = await Promise.all([
     headers(),
-    getRecentFaultsForMachine(tenantDb, machine.id, 5),
+    getMachineReliabilityMetrics(tenantDb, machine.id),
   ]);
+
+  const [initialTimelinePage, qrSvg] = await Promise.all([
+    getMachineTimelinePage(
+      tenantDb,
+      machine.id,
+      historyFilter,
+      reliability.recurringPatterns.map((pattern) => pattern.category)
+    ),
+    generateCachedQrSvg(buildMachineQrUrl(machine.qrToken, requestHeaders), 512),
+  ]);
+
   const qrPath = buildMachineQrPath(machine.qrToken);
   const qrUrl = buildMachineQrUrl(machine.qrToken, requestHeaders);
-  const qrSvg = await generateCachedQrSvg(qrUrl, 512);
 
   const isArchived = machine.archivedAt !== null;
   const brandModel = [machine.brand, machine.model].filter(Boolean).join(" • ");
   const effectiveHourlyCost =
     machine.hourlyDowntimeCost ?? machine.organizationHourlyDowntimeCost;
   const usingOrgDefaultCost =
-    machine.hourlyDowntimeCost === null && machine.organizationHourlyDowntimeCost !== null;
+    machine.hourlyDowntimeCost === null &&
+    machine.organizationHourlyDowntimeCost !== null;
+
+  const timelineFilterKey = `${historyFilter.q ?? ""}|${historyFilter.tur}|${historyFilter.kategori ?? ""}|${historyFilter.donem}|${historyFilter.tekrar ? "1" : "0"}`;
 
   return (
     <div className="space-y-6">
+      {/* Tekrar Eden Arıza Uyarısı — Makine Kartının En Üstünde */}
+      <RecurringFaultBanner
+        machineId={machine.id}
+        patterns={reliability.recurringPatterns}
+      />
+
       {isArchived ? (
         <div
           role="status"
@@ -109,14 +156,18 @@ async function MachineDetailContent({ params }: MachineDetailPageProps) {
           className="flex flex-col gap-3 rounded-xl border border-status-warning/40 bg-status-warning/10 p-4 sm:flex-row sm:items-center sm:justify-between"
         >
           <div className="flex items-start gap-3">
-            <Archive aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-status-warning" />
+            <Archive
+              aria-hidden="true"
+              className="mt-0.5 size-5 shrink-0 text-status-warning"
+            />
             <div className="space-y-0.5">
               <p className="text-sm font-semibold text-foreground">
                 Bu makine arşivlenmiş durumda
               </p>
               <p className="text-xs leading-5 text-foreground-muted">
                 Arşivlenme zamanı: {formatDateTimeTr(machine.archivedAt)}. Geçmiş verileri
-                korunmaktadır; aktif envantere yeniden almak için arşivden geri alabilirsiniz.
+                korunmaktadır; aktif envantere yeniden almak için arşivden geri
+                alabilirsiniz.
               </p>
             </div>
           </div>
@@ -152,6 +203,9 @@ async function MachineDetailContent({ params }: MachineDetailPageProps) {
               </span>
               <MachineStatusBadge status={machine.status} />
               <MachineCriticalityBadge criticality={machine.criticality} />
+              {reliability.hasRecurringFault ? (
+                <RecurringFaultBadge count={reliability.recurringPatterns[0]?.count} />
+              ) : null}
               {isArchived ? <MachineArchivedBadge /> : null}
             </div>
 
@@ -173,7 +227,9 @@ async function MachineDetailContent({ params }: MachineDetailPageProps) {
           <div className="flex flex-wrap items-center gap-2.5">
             {!isArchived ? (
               <Button asChild variant="destructive">
-                <Link href={`/panel/arizalar/yeni?makine=${encodeURIComponent(machine.id)}`}>
+                <Link
+                  href={`/panel/arizalar/yeni?makine=${encodeURIComponent(machine.id)}`}
+                >
                   <TriangleAlert aria-hidden="true" className="size-4" />
                   <span>Arıza Bildir</span>
                 </Link>
@@ -181,7 +237,9 @@ async function MachineDetailContent({ params }: MachineDetailPageProps) {
             ) : null}
 
             <Button asChild variant="secondary">
-              <Link href={`/panel/makineler/qr-etiketler?makine=${encodeURIComponent(machine.id)}`}>
+              <Link
+                href={`/panel/makineler/qr-etiketler?makine=${encodeURIComponent(machine.id)}`}
+              >
                 <Printer aria-hidden="true" className="size-4" />
                 <span>QR Etiketi</span>
               </Link>
@@ -207,9 +265,56 @@ async function MachineDetailContent({ params }: MachineDetailPageProps) {
         </div>
       </header>
 
-      {/* Özet Göstergeler */}
-      <section aria-label="Makine özet göstergeleri">
+      {/* Özet Göstergeler (MTBF dahil) */}
+      <section aria-label="Makine güvenilirlik ve özet göstergeleri">
         <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="rounded-xl border border-border bg-surface p-4 shadow-xs">
+            <dt className="flex items-center gap-2 text-xs font-semibold text-foreground-muted">
+              <Activity aria-hidden="true" className="size-4 text-primary" />
+              <span>Ortalama Arızalar Arası Süre</span>
+            </dt>
+            <dd className="mt-2 font-mono text-xl font-semibold text-foreground">
+              {reliability.mtbfMinutes !== null
+                ? formatDurationMinutesTr(reliability.mtbfMinutes)
+                : "Yeterli veri yok"}
+            </dd>
+            <p className="mt-1 text-xs text-foreground-muted">
+              {reliability.mtbfMinutes !== null
+                ? `Son 30 günde ${reliability.last30DaysFaultCount} arıza · Toplam ${reliability.totalFaultCount} arıza (MTBF)`
+                : "Hesaplama için en az 2 arıza kaydı gerekir"}
+            </p>
+          </div>
+
+          <div className="rounded-xl border border-border bg-surface p-4 shadow-xs">
+            <dt className="flex items-center gap-2 text-xs font-semibold text-foreground-muted">
+              <TriangleAlert aria-hidden="true" className="size-4 text-status-danger" />
+              <span>Açık Arızalar</span>
+            </dt>
+            <dd className="mt-2 font-mono text-xl font-semibold text-foreground">
+              {machine.openFaultCount}
+            </dd>
+            <p className="mt-1 text-xs text-foreground-muted">
+              {reliability.totalDowntimeMinutes > 0
+                ? `Toplam ${reliability.totalFaultCount} arıza · Duruş: ${formatDurationMinutesTr(reliability.totalDowntimeMinutes)}`
+                : `Toplam kayıtlı arıza: ${reliability.totalFaultCount}`}
+            </p>
+          </div>
+
+          <div className="rounded-xl border border-border bg-surface p-4 shadow-xs">
+            <dt className="flex items-center gap-2 text-xs font-semibold text-foreground-muted">
+              <Wrench aria-hidden="true" className="size-4 text-status-info" />
+              <span>Bakım ve Onarım</span>
+            </dt>
+            <dd className="mt-2 font-mono text-xl font-semibold text-foreground">
+              {reliability.totalMaintenanceLogCount}
+            </dd>
+            <p className="mt-1 text-xs text-foreground-muted">
+              {reliability.totalLaborMinutes > 0
+                ? `Toplam işçilik: ${formatDurationMinutesTr(reliability.totalLaborMinutes)} · ${machine.activePlanCount} aktif plan`
+                : `Aktif periyodik plan: ${machine.activePlanCount}`}
+            </p>
+          </div>
+
           <div className="rounded-xl border border-border bg-surface p-4 shadow-xs">
             <dt className="flex items-center gap-2 text-xs font-semibold text-foreground-muted">
               <CircleDollarSign aria-hidden="true" className="size-4 text-primary" />
@@ -226,49 +331,10 @@ async function MachineDetailContent({ params }: MachineDetailPageProps) {
                   : "Henüz tanımlanmadı"}
             </p>
           </div>
-
-          <div className="rounded-xl border border-border bg-surface p-4 shadow-xs">
-            <dt className="flex items-center gap-2 text-xs font-semibold text-foreground-muted">
-              <Calendar aria-hidden="true" className="size-4 text-primary" />
-              <span>Kurulum Tarihi</span>
-            </dt>
-            <dd className="mt-2 font-mono text-xl font-semibold text-foreground">
-              {formatDateTr(machine.installedAt)}
-            </dd>
-            <p className="mt-1 text-xs text-foreground-muted">
-              Envanter kaydı: {formatDateTr(machine.createdAt)}
-            </p>
-          </div>
-
-          <div className="rounded-xl border border-border bg-surface p-4 shadow-xs">
-            <dt className="flex items-center gap-2 text-xs font-semibold text-foreground-muted">
-              <TriangleAlert aria-hidden="true" className="size-4 text-status-danger" />
-              <span>Açık Arızalar</span>
-            </dt>
-            <dd className="mt-2 font-mono text-xl font-semibold text-foreground">
-              {machine.openFaultCount}
-            </dd>
-            <p className="mt-1 text-xs text-foreground-muted">
-              Toplam kayıtlı arıza: {machine.totalFaultCount}
-            </p>
-          </div>
-
-          <div className="rounded-xl border border-border bg-surface p-4 shadow-xs">
-            <dt className="flex items-center gap-2 text-xs font-semibold text-foreground-muted">
-              <Wrench aria-hidden="true" className="size-4 text-status-info" />
-              <span>Bakım Kayıtları</span>
-            </dt>
-            <dd className="mt-2 font-mono text-xl font-semibold text-foreground">
-              {machine.maintenanceLogCount}
-            </dd>
-            <p className="mt-1 text-xs text-foreground-muted">
-              Aktif periyodik plan: {machine.activePlanCount}
-            </p>
-          </div>
         </dl>
       </section>
 
-      {/* Detaylı Bilgiler ve Geçmiş Alanı */}
+      {/* Teknik Bilgiler ve QR Kartı */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <Card className="lg:col-span-7">
           <CardHeader className="border-b border-border">
@@ -296,7 +362,9 @@ async function MachineDetailContent({ params }: MachineDetailPageProps) {
               </div>
               <div className="grid grid-cols-1 gap-1 py-3 sm:grid-cols-3 sm:gap-4">
                 <dt className="font-medium text-foreground-muted">Marka / Model</dt>
-                <dd className="text-foreground sm:col-span-2">{brandModel || "Belirtilmedi"}</dd>
+                <dd className="text-foreground sm:col-span-2">
+                  {brandModel || "Belirtilmedi"}
+                </dd>
               </div>
               <div className="grid grid-cols-1 gap-1 py-3 sm:grid-cols-3 sm:gap-4">
                 <dt className="font-medium text-foreground-muted">Atölye Konumu</dt>
@@ -326,12 +394,15 @@ async function MachineDetailContent({ params }: MachineDetailPageProps) {
                 </dd>
               </div>
               <div className="grid grid-cols-1 gap-1 py-3 sm:grid-cols-3 sm:gap-4">
-                <dt className="font-medium text-foreground-muted">Saatlik Duruş Maliyeti</dt>
+                <dt className="font-medium text-foreground-muted">
+                  Saatlik Duruş Maliyeti
+                </dt>
                 <dd className="font-mono font-semibold text-foreground sm:col-span-2">
                   {formatCurrencyTry(machine.hourlyDowntimeCost)}
                   {usingOrgDefaultCost ? (
                     <span className="ml-2 font-sans text-xs font-normal text-foreground-muted">
-                      (İşletme varsayılanı: {formatCurrencyTry(machine.organizationHourlyDowntimeCost)})
+                      (İşletme varsayılanı:{" "}
+                      {formatCurrencyTry(machine.organizationHourlyDowntimeCost)})
                     </span>
                   ) : null}
                 </dd>
@@ -357,98 +428,20 @@ async function MachineDetailContent({ params }: MachineDetailPageProps) {
             qrVersionTag={machine.qrVersionTag}
             isAdmin={isAdmin}
           />
-
-          <Card>
-            <CardHeader className="border-b border-border">
-              <div className="flex items-center gap-2 text-primary">
-                <Clock aria-hidden="true" className="size-5" />
-                <CardTitle>Arıza ve Bakım Geçmişi</CardTitle>
-              </div>
-              <CardDescription>
-                Bu makineye ait arıza, onarım ve periyodik bakım zaman çizelgesi.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="grid grid-cols-2 gap-3">
-                <div className="rounded-lg border border-border bg-surface-muted p-3">
-                  <p className="text-xs font-medium text-foreground-muted">Toplam Arıza</p>
-                  <p className="mt-1 font-mono text-lg font-semibold text-foreground">
-                    {machine.totalFaultCount}
-                  </p>
-                </div>
-                <div className="rounded-lg border border-border bg-surface-muted p-3">
-                  <p className="text-xs font-medium text-foreground-muted">Bakım İşlemi</p>
-                  <p className="mt-1 font-mono text-lg font-semibold text-foreground">
-                    {machine.maintenanceLogCount}
-                  </p>
-                </div>
-              </div>
-
-              {recentFaults.length > 0 ? (
-                <div className="space-y-3">
-                  <ul className="space-y-2.5" aria-label="Makinenin son arıza bildirimleri">
-                    {recentFaults.map((fault) => (
-                      <li key={fault.id}>
-                        <Link
-                          href={`/panel/arizalar/${fault.id}`}
-                          className="block rounded-lg border border-border bg-surface-muted/50 p-3 transition-colors hover:border-primary/40 hover:bg-surface-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                        >
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <FaultStatusBadge status={fault.status} />
-                            <FaultPriorityBadge priority={fault.priority} />
-                            {fault.machineStopped ? (
-                              <Badge variant="danger">
-                                <OctagonAlert aria-hidden="true" />
-                                <span>Durdu</span>
-                              </Badge>
-                            ) : null}
-                            {fault.photoCount > 0 ? (
-                              <Badge variant="neutral">
-                                <Camera aria-hidden="true" />
-                                <span>{fault.photoCount}</span>
-                              </Badge>
-                            ) : null}
-                          </div>
-                          <p className="mt-2 truncate text-sm font-semibold text-foreground">
-                            {fault.title}
-                          </p>
-                          <p className="mt-0.5 text-xs text-foreground-muted">
-                            {formatDateTimeTr(fault.startedAt)}
-                          </p>
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                  <Button asChild variant="outline" className="w-full">
-                    <Link href={`/panel/arizalar?makine=${encodeURIComponent(machine.id)}`}>
-                      Bu Makinenin Tüm Arızalarını Gör
-                    </Link>
-                  </Button>
-                </div>
-              ) : (
-                <EmptyState
-                  icon={ShieldAlert}
-                  title="Henüz arıza kaydı yok"
-                  description="Bu makine için bildirilen arızalar burada listelenecektir."
-                  action={
-                    !isArchived ? (
-                      <Button asChild variant="destructive">
-                        <Link
-                          href={`/panel/arizalar/yeni?makine=${encodeURIComponent(machine.id)}`}
-                        >
-                          <TriangleAlert aria-hidden="true" className="size-4" />
-                          <span>Arıza Bildir</span>
-                        </Link>
-                      </Button>
-                    ) : undefined
-                  }
-                  className="py-8"
-                />
-              )}
-            </CardContent>
-          </Card>
         </div>
       </div>
+
+      {/* Bakım ve Arıza Zaman Çizelgesi (Arama, Filtreleme, Sayfalama ve CSV Dışa Aktarma) */}
+      <MachineHistoryTimeline
+        key={timelineFilterKey}
+        machineId={machine.id}
+        machineCode={machine.code}
+        isArchived={isArchived}
+        canExportCsv={canExportCsv}
+        hasRecurringPatterns={reliability.hasRecurringFault}
+        initialFilter={historyFilter}
+        initialPage={initialTimelinePage}
+      />
     </div>
   );
 }

@@ -57,6 +57,7 @@ export type SerializedFaultListItem = {
   priority: FaultPriority;
   status: FaultStatus;
   machineStopped: boolean;
+  isRecurring: boolean;
   startedAt: string;
   resolvedAt: string | null;
   downtimeMinutes: number | null;
@@ -173,6 +174,7 @@ export type SerializedRecentMachineFault = {
   priority: FaultPriority;
   status: FaultStatus;
   machineStopped: boolean;
+  isRecurring: boolean;
   startedAt: string;
   photoCount: number;
 };
@@ -315,6 +317,7 @@ export async function getFaultListPageData(
       priority: true,
       status: true,
       machineStopped: true,
+      isRecurring: true,
       startedAt: true,
       resolvedAt: true,
       downtimeMinutes: true,
@@ -363,6 +366,7 @@ export async function getFaultListPageData(
     priority: row.priority,
     status: row.status,
     machineStopped: row.machineStopped,
+    isRecurring: row.isRecurring,
     startedAt: row.startedAt.toISOString(),
     resolvedAt: row.resolvedAt ? row.resolvedAt.toISOString() : null,
     downtimeMinutes: row.downtimeMinutes,
@@ -470,6 +474,7 @@ export async function getAssignedFaultsPageData(
       priority: true,
       status: true,
       machineStopped: true,
+      isRecurring: true,
       startedAt: true,
       resolvedAt: true,
       downtimeMinutes: true,
@@ -518,6 +523,7 @@ export async function getAssignedFaultsPageData(
     priority: row.priority,
     status: row.status,
     machineStopped: row.machineStopped,
+    isRecurring: row.isRecurring,
     startedAt: row.startedAt.toISOString(),
     resolvedAt: row.resolvedAt ? row.resolvedAt.toISOString() : null,
     downtimeMinutes: row.downtimeMinutes,
@@ -583,6 +589,7 @@ export async function getFaultDetailById(
       priority: true,
       status: true,
       machineStopped: true,
+      isRecurring: true,
       startedAt: true,
       resolvedAt: true,
       closedAt: true,
@@ -752,6 +759,7 @@ export async function getFaultDetailById(
     priority: fault.priority,
     status: fault.status,
     machineStopped: fault.machineStopped,
+    isRecurring: fault.isRecurring,
     startedAt: fault.startedAt.toISOString(),
     resolvedAt: fault.resolvedAt ? fault.resolvedAt.toISOString() : null,
     closedAt: fault.closedAt ? fault.closedAt.toISOString() : null,
@@ -788,6 +796,7 @@ export async function getRecentFaultsForMachine(
       priority: true,
       status: true,
       machineStopped: true,
+      isRecurring: true,
       startedAt: true,
       _count: {
         select: {
@@ -805,6 +814,7 @@ export async function getRecentFaultsForMachine(
     priority: row.priority,
     status: row.status,
     machineStopped: row.machineStopped,
+    isRecurring: row.isRecurring,
     startedAt: row.startedAt.toISOString(),
     photoCount: row._count.media,
   }));

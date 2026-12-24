@@ -1,6 +1,6 @@
 import { revalidatePath } from "next/cache";
 import { after, NextResponse, type NextRequest } from "next/server";
-import { FaultStatus, MachineStatus, MediaType } from "@/generated/prisma/enums";
+import { FaultCategory, FaultStatus, MachineStatus, MediaType } from "@/generated/prisma/enums";
 import {
   faultReportFormSchema,
   MAX_FAULT_PHOTOS,
@@ -15,6 +15,7 @@ import {
   validateAndProcessFaultImage,
   type ProcessedFaultImage,
 } from "@/server/image-processing";
+import { syncRecurringFaultFlagsForMachineCategory } from "@/server/machine-history";
 import { checkRateLimit } from "@/server/rate-limit";
 import { getServerSession } from "@/server/session";
 import {
@@ -238,6 +239,7 @@ export async function POST(request: NextRequest) {
         id: true,
         title: true,
         description: true,
+        category: true,
         priority: true,
         status: true,
         machineStopped: true,
@@ -255,6 +257,12 @@ export async function POST(request: NextRequest) {
         },
       },
     });
+
+    const isRecurring = await syncRecurringFaultFlagsForMachineCategory(
+      tenantDb,
+      machine.id,
+      createdFault.category ?? FaultCategory.OTHER
+    );
 
     let updatedMachineStatus = machine.status;
     if (data.machineStopped && machine.status !== MachineStatus.FAULTY) {
@@ -290,6 +298,7 @@ export async function POST(request: NextRequest) {
           priority: createdFault.priority,
           status: createdFault.status,
           machineStopped: createdFault.machineStopped,
+          isRecurring,
           startedAt: createdFault.startedAt.toISOString(),
           createdAt: createdFault.createdAt.toISOString(),
           machine: {

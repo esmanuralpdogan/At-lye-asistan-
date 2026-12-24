@@ -23,7 +23,11 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { FaultPriorityBadge, FaultStatusBadge } from "@/components/ui/status-badges";
+import {
+  FaultPriorityBadge,
+  FaultStatusBadge,
+  RecurringFaultBadge,
+} from "@/components/ui/status-badges";
 import { FAULT_PRIORITY_LABELS, FAULT_STATUS_LABELS } from "@/lib/domain-labels";
 import { formatDateTimeTr, formatDurationMinutesTr } from "@/lib/format";
 import { isTechnicianOrAdmin } from "@/lib/roles";
@@ -329,6 +333,7 @@ async function FaultsPageContent({ searchParams }: FaultsPageProps) {
                     </span>
                     <FaultStatusBadge status={fault.status} />
                     <FaultPriorityBadge priority={fault.priority} />
+                    {fault.isRecurring ? <RecurringFaultBadge /> : null}
                     {fault.machineStopped ? (
                       <Badge variant="danger">
                         <OctagonAlert aria-hidden="true" />

@@ -4,11 +4,14 @@ import {
   Archive,
   ArrowDown,
   ArrowUp,
+  CalendarCheck2,
   CheckCircle2,
   CircleAlert,
   CircleHelp,
+  ClipboardCheck,
   Minus,
   PauseCircle,
+  Repeat2,
   Search,
   ShieldAlert,
   ShieldCheck,
@@ -22,6 +25,7 @@ import {
   FaultStatus,
   MachineCriticality,
   MachineStatus,
+  MaintenanceType,
 } from "@/generated/prisma/enums";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -30,6 +34,7 @@ import {
   FAULT_STATUS_LABELS,
   MACHINE_CRITICALITY_LABELS,
   MACHINE_STATUS_LABELS,
+  MAINTENANCE_TYPE_LABELS,
 } from "@/lib/domain-labels";
 
 type SemanticBadgeVariant = NonNullable<ComponentProps<typeof Badge>["variant"]>;
@@ -72,6 +77,12 @@ const AI_CONFIDENCE_META: Record<AiConfidenceLevel, BadgeMeta> = {
   [AiConfidenceLevel.LOW]: { variant: "warning", Icon: CircleHelp },
   [AiConfidenceLevel.MEDIUM]: { variant: "info", Icon: ShieldAlert },
   [AiConfidenceLevel.HIGH]: { variant: "success", Icon: ShieldCheck },
+};
+
+const MAINTENANCE_TYPE_META: Record<MaintenanceType, BadgeMeta> = {
+  [MaintenanceType.CORRECTIVE]: { variant: "success", Icon: CheckCircle2 },
+  [MaintenanceType.PREVENTIVE]: { variant: "info", Icon: CalendarCheck2 },
+  [MaintenanceType.INSPECTION]: { variant: "neutral", Icon: ClipboardCheck },
 };
 
 /**
@@ -182,6 +193,49 @@ export function AiConfidenceBadge({
 }) {
   const { variant, Icon } = AI_CONFIDENCE_META[level];
   const label = AI_CONFIDENCE_LABELS[level] ?? level;
+
+  return (
+    <Badge variant={variant} className={className}>
+      <Icon aria-hidden="true" />
+      <span>{label}</span>
+    </Badge>
+  );
+}
+
+/**
+ * Tekrar eden arıza rozeti: aynı makine ve kategoride son 30 günde 3+ arıza durumunda kullanılır.
+ */
+export function RecurringFaultBadge({
+  count,
+  className,
+}: {
+  count?: number;
+  className?: string;
+}) {
+  return (
+    <Badge variant="danger" className={className}>
+      <Repeat2 aria-hidden="true" />
+      <span>
+        {count !== undefined && count >= 3
+          ? `Tekrar Eden Arıza (${count})`
+          : "Tekrar Eden Arıza"}
+      </span>
+    </Badge>
+  );
+}
+
+/**
+ * Bakım işlem türü rozeti: renk, ikon ve Türkçe etiket birlikte gösterilir.
+ */
+export function MaintenanceTypeBadge({
+  type,
+  className,
+}: {
+  type: MaintenanceType;
+  className?: string;
+}) {
+  const { variant, Icon } = MAINTENANCE_TYPE_META[type];
+  const label = MAINTENANCE_TYPE_LABELS[type] ?? type;
 
   return (
     <Badge variant={variant} className={className}>

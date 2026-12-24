@@ -240,6 +240,8 @@ model Fault {
   @@index([createdAt])
   @@index([organizationId, status, createdAt])
   @@index([organizationId, machineId, createdAt])
+  @@index([organizationId, machineId, startedAt])
+  @@index([organizationId, machineId, category, startedAt])
   @@index([organizationId, assignedToId, status])
   @@index([organizationId, assignedToId, status, createdAt])
   @@index([organizationId, priority, status])

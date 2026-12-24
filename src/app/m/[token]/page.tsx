@@ -24,8 +24,12 @@ import {
   MachineArchivedBadge,
   MachineCriticalityBadge,
   MachineStatusBadge,
+  RecurringFaultBadge,
 } from "@/components/ui/status-badges";
-import { MACHINE_CRITICALITY_DESCRIPTIONS } from "@/lib/domain-labels";
+import {
+  FAULT_CATEGORY_LABELS,
+  MACHINE_CRITICALITY_DESCRIPTIONS,
+} from "@/lib/domain-labels";
 import { formatDateTimeTr } from "@/lib/format";
 import { getMachineByQrToken } from "@/server/machines";
 import { requireTenantSession } from "@/server/tenant-db";
@@ -174,6 +178,9 @@ async function MachineQrScanContent({ params }: MachineQrScanPageProps) {
                   </span>
                   <MachineStatusBadge status={machine.status} />
                   <MachineCriticalityBadge criticality={machine.criticality} />
+                  {machine.hasRecurringFault ? (
+                    <RecurringFaultBadge count={machine.recurringFaultHighestCount} />
+                  ) : null}
                   {machine.archivedAt ? <MachineArchivedBadge /> : null}
                 </div>
 
@@ -215,6 +222,20 @@ async function MachineQrScanContent({ params }: MachineQrScanPageProps) {
                     <span>Arşivli Makine — Arıza Bildirilemez</span>
                   </Button>
                 )}
+
+                {machine.hasRecurringFault && machine.recurringFaultTopCategory ? (
+                  <div
+                    role="alert"
+                    className="rounded-lg border border-status-danger/35 bg-status-danger/10 px-3.5 py-2.5 text-xs leading-5 text-foreground"
+                  >
+                    <strong className="font-semibold">Tekrar Eden Arıza:</strong> Son 30
+                    günde{" "}
+                    <strong>
+                      {FAULT_CATEGORY_LABELS[machine.recurringFaultTopCategory]}
+                    </strong>{" "}
+                    kategorisinde {machine.recurringFaultHighestCount} arıza kaydedildi.
+                  </div>
+                ) : null}
 
                 {machine.openFaultCount > 0 ? (
                   <div

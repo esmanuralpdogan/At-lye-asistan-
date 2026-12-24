@@ -17,6 +17,7 @@ import {
   MachineArchivedBadge,
   MachineCriticalityBadge,
   MachineStatusBadge,
+  RecurringFaultBadge,
 } from "@/components/ui/status-badges";
 import { formatCurrencyTry, formatDateTr } from "@/lib/format";
 import type { MachineArchiveFilter } from "@/lib/validation/machines";
@@ -130,6 +131,9 @@ export function MachineList({
 
               <div className="flex flex-wrap items-center gap-2">
                 <MachineCriticalityBadge criticality={machine.criticality} />
+                {machine.hasRecurringFault ? (
+                  <RecurringFaultBadge count={machine.recurringFaultHighestCount} />
+                ) : null}
                 {machine.openFaultCount > 0 ? (
                   <Badge variant="danger">
                     <TriangleAlert aria-hidden="true" />
@@ -235,6 +239,9 @@ export function MachineList({
                         >
                           {machine.name}
                         </Link>
+                        {machine.hasRecurringFault ? (
+                          <RecurringFaultBadge count={machine.recurringFaultHighestCount} />
+                        ) : null}
                         {isArchived ? <MachineArchivedBadge /> : null}
                       </div>
                       <div className="flex flex-wrap items-center gap-2 text-xs text-foreground-muted">

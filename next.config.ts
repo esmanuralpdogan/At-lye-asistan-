@@ -68,6 +68,15 @@ const nextConfig: NextConfig = {
         ],
       },
       {
+        source: "/api/machines/:id/history/export",
+        headers: [
+          {
+            key: "Content-Security-Policy",
+            value: "default-src 'none'; sandbox",
+          },
+        ],
+      },
+      {
         source: "/api/fault-media/:id",
         headers: [
           {

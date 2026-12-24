@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import {
   AiFeedbackRating,
+  FaultCategory,
   FaultStatus,
   MachineStatus,
   MaintenanceType,
@@ -28,6 +29,7 @@ import {
   type SerializedAiAnalysis,
 } from "@/server/ai-analysis";
 import { AuthorizationError } from "@/server/authorization";
+import { syncRecurringFaultFlagsForMachineCategory } from "@/server/machine-history";
 import { checkRateLimit } from "@/server/rate-limit";
 import { assertRoleWithTenantDb, type TenantDb } from "@/server/tenant-db";
 
@@ -846,7 +848,20 @@ export async function submitAiAnalysisFeedbackAction(rawInput: {
   try {
     const existing = await tenantDb.aiAnalysis.findUnique({
       where: { faultId },
-      select: { id: true, faultId: true },
+      select: {
+        id: true,
+        faultId: true,
+        suggestedCategory: true,
+        fault: {
+          select: {
+            machineId: true,
+            category: true,
+            machine: {
+              select: { qrToken: true },
+            },
+          },
+        },
+      },
     });
 
     if (!existing) {
@@ -900,7 +915,29 @@ export async function submitAiAnalysisFeedbackAction(rawInput: {
       },
     });
 
-    revalidatePath(`/panel/arizalar/${faultId}`);
+    // Teknisyen öneriyi onayladığında arıza kategorisi henüz "Diğer" ise önerilen kategoriyi uygula
+    // ve 30 günlük tekrar eden arıza kuralını yeniden senkronize et.
+    if (
+      isHelpful &&
+      existing.fault.category === FaultCategory.OTHER &&
+      existing.suggestedCategory !== FaultCategory.OTHER
+    ) {
+      await tenantDb.fault.update({
+        where: { id: faultId },
+        data: { category: existing.suggestedCategory },
+      });
+      await syncRecurringFaultFlagsForMachineCategory(
+        tenantDb,
+        existing.fault.machineId,
+        existing.suggestedCategory
+      );
+    }
+
+    revalidateFaultWorkflowPaths({
+      faultId,
+      machineId: existing.fault.machineId,
+      machineQrToken: existing.fault.machine.qrToken,
+    });
 
     return {
       status: "success",

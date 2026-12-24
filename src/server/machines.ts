@@ -1,4 +1,5 @@
 import {
+  FaultCategory,
   FaultStatus,
   MachineCriticality,
   MachineStatus,
@@ -11,6 +12,10 @@ import {
   type MachineSortOption,
 } from "@/lib/validation/machines";
 import { qrTokenSchema } from "@/lib/validation/qr";
+import {
+  getMachineRecurringFaultPatterns,
+  getRecurringFaultSummaryByMachineIds,
+} from "@/server/machine-history";
 import { getQrTokenVersionTag } from "@/server/qr-tokens";
 import type { TenantDb } from "@/server/tenant-db";
 
@@ -37,6 +42,9 @@ export type SerializedMachineListItem = {
   archivedAt: string | null;
   createdAt: string;
   openFaultCount: number;
+  hasRecurringFault: boolean;
+  recurringFaultHighestCount: number;
+  recurringFaultTopCategory: FaultCategory | null;
 };
 
 export type SerializedMachineDetail = SerializedMachineListItem & {
@@ -62,6 +70,9 @@ export type SerializedMachineQrScanSummary = {
   archivedAt: string | null;
   openFaultCount: number;
   maintenanceLogCount: number;
+  hasRecurringFault: boolean;
+  recurringFaultHighestCount: number;
+  recurringFaultTopCategory: FaultCategory | null;
 };
 
 export type SerializedMachineQrLabelItem = {
@@ -211,22 +222,33 @@ export async function getMachineInventoryPageData(
     },
   });
 
-  const machines: SerializedMachineListItem[] = rows.map((row) => ({
-    id: row.id,
-    code: row.code,
-    name: row.name,
-    brand: row.brand,
-    model: row.model,
-    serialNumber: row.serialNumber,
-    location: row.location,
-    status: row.status,
-    criticality: row.criticality,
-    hourlyDowntimeCost: decimalToNumber(row.hourlyDowntimeCost),
-    installedAt: row.installedAt ? row.installedAt.toISOString() : null,
-    archivedAt: row.archivedAt ? row.archivedAt.toISOString() : null,
-    createdAt: row.createdAt.toISOString(),
-    openFaultCount: row._count.faults,
-  }));
+  const recurringMap = await getRecurringFaultSummaryByMachineIds(
+    tenantDb,
+    rows.map((row) => row.id)
+  );
+
+  const machines: SerializedMachineListItem[] = rows.map((row) => {
+    const recurringInfo = recurringMap.get(row.id);
+    return {
+      id: row.id,
+      code: row.code,
+      name: row.name,
+      brand: row.brand,
+      model: row.model,
+      serialNumber: row.serialNumber,
+      location: row.location,
+      status: row.status,
+      criticality: row.criticality,
+      hourlyDowntimeCost: decimalToNumber(row.hourlyDowntimeCost),
+      installedAt: row.installedAt ? row.installedAt.toISOString() : null,
+      archivedAt: row.archivedAt ? row.archivedAt.toISOString() : null,
+      createdAt: row.createdAt.toISOString(),
+      openFaultCount: row._count.faults,
+      hasRecurringFault: recurringInfo?.hasRecurringFault ?? false,
+      recurringFaultHighestCount: recurringInfo?.highestCount ?? 0,
+      recurringFaultTopCategory: recurringInfo?.topCategory ?? null,
+    };
+  });
 
   return {
     machines,
@@ -292,12 +314,17 @@ export async function getMachineDetailById(
     return null;
   }
 
-  const openFaultCount = await tenantDb.fault.count({
-    where: {
-      machineId: machine.id,
-      status: { in: OPEN_FAULT_STATUSES },
-    },
-  });
+  const [openFaultCount, recurringPatterns] = await Promise.all([
+    tenantDb.fault.count({
+      where: {
+        machineId: machine.id,
+        status: { in: OPEN_FAULT_STATUSES },
+      },
+    }),
+    getMachineRecurringFaultPatterns(tenantDb, machine.id),
+  ]);
+
+  const topRecurring = recurringPatterns[0] ?? null;
 
   return {
     id: machine.id,
@@ -318,6 +345,9 @@ export async function getMachineDetailById(
     createdAt: machine.createdAt.toISOString(),
     updatedAt: machine.updatedAt.toISOString(),
     openFaultCount,
+    hasRecurringFault: recurringPatterns.length > 0,
+    recurringFaultHighestCount: topRecurring?.count ?? 0,
+    recurringFaultTopCategory: topRecurring?.category ?? null,
     totalFaultCount: machine._count.faults,
     maintenanceLogCount: machine._count.maintenanceLogs,
     activePlanCount: machine._count.maintenancePlans,
@@ -368,6 +398,9 @@ export async function getMachineByQrToken(
     return null;
   }
 
+  const recurringPatterns = await getMachineRecurringFaultPatterns(tenantDb, machine.id);
+  const topRecurring = recurringPatterns[0] ?? null;
+
   return {
     id: machine.id,
     code: machine.code,
@@ -381,6 +414,9 @@ export async function getMachineByQrToken(
     archivedAt: machine.archivedAt ? machine.archivedAt.toISOString() : null,
     openFaultCount: machine._count.faults,
     maintenanceLogCount: machine._count.maintenanceLogs,
+    hasRecurringFault: recurringPatterns.length > 0,
+    recurringFaultHighestCount: topRecurring?.count ?? 0,
+    recurringFaultTopCategory: topRecurring?.category ?? null,
   };
 }
 

@@ -258,9 +258,14 @@ async function main() {
     }
 
     const cncMachine = machines[0];
+    const latheMachine = machines[1];
     const compressorMachine = machines[4];
 
     // 4. Örnek arıza, yapay zekâ analizi, bakım planı, bakım geçmişi ve bildirim (idempotent)
+    const dayMs = 24 * 60 * 60 * 1000;
+    const hourMs = 60 * 60 * 1000;
+    const nowMs = Date.now();
+
     const existingFault = await prisma.fault.findFirst({
       where: {
         organizationId: organization.id,
@@ -282,8 +287,9 @@ async function main() {
           category: FaultCategory.THERMAL,
           priority: FaultPriority.HIGH,
           status: FaultStatus.IN_PROGRESS,
-          isRecurring: false,
-          startedAt: new Date(Date.now() - 2 * 60 * 60 * 1000),
+          machineStopped: true,
+          isRecurring: true,
+          startedAt: new Date(nowMs - 2 * hourMs),
           statusHistory: {
             create: [
               {
@@ -372,6 +378,238 @@ async function main() {
           details: "Soğutma sıvısı debisi düşük ölçüldü, filtre değişimi planlandı.",
           durationMinutes: 25,
           cost: 0,
+        },
+      });
+    } else if (!existingFault.isRecurring) {
+      await prisma.fault.update({
+        where: { id: existingFault.id },
+        data: { isRecurring: true },
+      });
+    }
+
+    // 4b. Faz 12 test verisi: CNC-01 için son 30 günde toplam 3 THERMAL arıza (tekrar eden arıza)
+    // + 1 eski MECHANICAL arıza + 1 periyodik bakım kaydı (idempotent)
+    const historicalFaultSpecs = [
+      {
+        machineId: cncMachine.id,
+        title: "Soğutma ünitesi sıcaklık alarmı (68°C)",
+        description:
+          "Seri talaş kaldırma esnasında soğutma sıvısı sıcaklığı alarm eşiğine çıktı, makine koruma duruşuna geçti.",
+        category: FaultCategory.THERMAL,
+        priority: FaultPriority.HIGH,
+        status: FaultStatus.CLOSED,
+        machineStopped: true,
+        isRecurring: true,
+        startedAt: new Date(nowMs - 21 * dayMs),
+        resolvedAt: new Date(nowMs - 21 * dayMs + 95 * 60 * 1000),
+        closedAt: new Date(nowMs - 21 * dayMs + 110 * 60 * 1000),
+        downtimeMinutes: 95,
+        estimatedCost: 2850.0,
+        log: {
+          type: MaintenanceType.CORRECTIVE,
+          summary: "Soğutma radyatörü temizlendi ve düşük debili pompa bağlantısı sıkıldı",
+          details: "Radyatör peteklerinde yoğun talaş birikimi temizlendi, devir daim testi yapıldı.",
+          replacedParts: "Soğutma hattı kelepçesi (2 adet)",
+          durationMinutes: 75,
+          cost: 420.0,
+        },
+      },
+      {
+        machineId: cncMachine.id,
+        title: "İş mili soğutma sıvısı yüksek sıcaklık uyarısı",
+        description:
+          "Vardiya ortasında iş mili gövdesinde belirgin sıcaklık artışı gözlendi ve sıcaklık ikazı verdi.",
+        category: FaultCategory.THERMAL,
+        priority: FaultPriority.MEDIUM,
+        status: FaultStatus.RESOLVED,
+        machineStopped: true,
+        isRecurring: true,
+        startedAt: new Date(nowMs - 9 * dayMs),
+        resolvedAt: new Date(nowMs - 9 * dayMs + 60 * 60 * 1000),
+        closedAt: null,
+        downtimeMinutes: 60,
+        estimatedCost: 1800.0,
+        log: {
+          type: MaintenanceType.CORRECTIVE,
+          summary: "Soğutma sıvısı takviye edildi ve geri dönüş filtresi değiştirildi",
+          details: "Filtre kartuşu tıkalıydı, yeni kartuş takılıp sıcaklık 38°C seviyesinde sabitlendi.",
+          replacedParts: "Soğutma geri dönüş filtre kartuşu (1 adet)",
+          durationMinutes: 45,
+          cost: 680.0,
+        },
+      },
+      {
+        machineId: cncMachine.id,
+        title: "Takım değiştirici magazin sıkışması",
+        description:
+          "Otomatik takım değişimi sırasında 12 numaralı yuva takıldı ve kol yarı konumda bekledi.",
+        category: FaultCategory.MECHANICAL,
+        priority: FaultPriority.MEDIUM,
+        status: FaultStatus.CLOSED,
+        machineStopped: true,
+        isRecurring: false,
+        startedAt: new Date(nowMs - 42 * dayMs),
+        resolvedAt: new Date(nowMs - 42 * dayMs + 50 * 60 * 1000),
+        closedAt: new Date(nowMs - 42 * dayMs + 65 * 60 * 1000),
+        downtimeMinutes: 50,
+        estimatedCost: 1500.0,
+        log: {
+          type: MaintenanceType.CORRECTIVE,
+          summary: "Magazin kilitleme pimi hizalandı ve kızak yağlandı",
+          details: "Gevşeyen sensör braketi sabitlenip 20 ardışık takım değişimi test edildi.",
+          replacedParts: "M6 sabitleme cıvatası ve pul seti",
+          durationMinutes: 40,
+          cost: 150.0,
+        },
+      },
+      // Kontrol makinesi (TRN-02): 30 günde 2 arıza -> tekrar eden uyarısı vermemeli, MTBF hesaplanmalı
+      {
+        machineId: latheMachine.id,
+        title: "Taret konum sensörü okuma hatası",
+        description:
+          "Taret 4 numaralı istasyona dönerken konum doğrulama sinyali gelmedi.",
+        category: FaultCategory.ELECTRICAL,
+        priority: FaultPriority.MEDIUM,
+        status: FaultStatus.CLOSED,
+        machineStopped: true,
+        isRecurring: false,
+        startedAt: new Date(nowMs - 18 * dayMs),
+        resolvedAt: new Date(nowMs - 18 * dayMs + 40 * 60 * 1000),
+        closedAt: new Date(nowMs - 18 * dayMs + 55 * 60 * 1000),
+        downtimeMinutes: 40,
+        estimatedCost: 933.33,
+        log: {
+          type: MaintenanceType.CORRECTIVE,
+          summary: "Endüktif konum sensörü soketi temizlendi ve mesafe ayarı yapıldı",
+          details: "Sensör kablosu sabitlendi, tüm taret istasyonları hatasız doğrulandı.",
+          replacedParts: null,
+          durationMinutes: 30,
+          cost: 0,
+        },
+      },
+      {
+        machineId: latheMachine.id,
+        title: "Pano fanı sigorta atması",
+        description:
+          "Elektrik panosu soğutma fanı devre kesicisi attı, pano içi sıcaklık yükseldi.",
+        category: FaultCategory.ELECTRICAL,
+        priority: FaultPriority.LOW,
+        status: FaultStatus.RESOLVED,
+        machineStopped: false,
+        isRecurring: false,
+        startedAt: new Date(nowMs - 4 * dayMs),
+        resolvedAt: new Date(nowMs - 4 * dayMs + 35 * 60 * 1000),
+        closedAt: null,
+        downtimeMinutes: 35,
+        estimatedCost: null,
+        log: {
+          type: MaintenanceType.CORRECTIVE,
+          summary: "Pano fan motoru değiştirildi ve devre kesici yenilendi",
+          details: "Sıkışan fan rulmanı aşırı akım çekiyordu, yeni 24V pano fanı takıldı.",
+          replacedParts: "24V pano soğutma fanı (1 adet)",
+          durationMinutes: 35,
+          cost: 540.0,
+        },
+      },
+    ];
+
+    for (const spec of historicalFaultSpecs) {
+      const existingHistorical = await prisma.fault.findFirst({
+        where: {
+          organizationId: organization.id,
+          machineId: spec.machineId,
+          title: spec.title,
+        },
+        select: { id: true },
+      });
+
+      if (!existingHistorical) {
+        const createdHistorical = await prisma.fault.create({
+          data: {
+            organizationId: organization.id,
+            machineId: spec.machineId,
+            reportedById: operator.id,
+            assignedToId: technician.id,
+            title: spec.title,
+            description: spec.description,
+            category: spec.category,
+            priority: spec.priority,
+            status: spec.status,
+            machineStopped: spec.machineStopped,
+            isRecurring: spec.isRecurring,
+            startedAt: spec.startedAt,
+            resolvedAt: spec.resolvedAt,
+            closedAt: spec.closedAt,
+            downtimeMinutes: spec.downtimeMinutes,
+            estimatedCost: spec.estimatedCost,
+            createdAt: spec.startedAt,
+            statusHistory: {
+              create: [
+                {
+                  organizationId: organization.id,
+                  changedById: operator.id,
+                  fromStatus: null,
+                  toStatus: FaultStatus.OPEN,
+                  note: "Arıza bildirimi oluşturuldu.",
+                  createdAt: spec.startedAt,
+                },
+                {
+                  organizationId: organization.id,
+                  changedById: technician.id,
+                  fromStatus: FaultStatus.OPEN,
+                  toStatus: FaultStatus.RESOLVED,
+                  note: spec.log.summary,
+                  createdAt: spec.resolvedAt,
+                },
+              ],
+            },
+          },
+        });
+
+        await prisma.maintenanceLog.create({
+          data: {
+            organizationId: organization.id,
+            machineId: spec.machineId,
+            faultId: createdHistorical.id,
+            performedById: technician.id,
+            type: spec.log.type,
+            summary: spec.log.summary,
+            details: spec.log.details,
+            replacedParts: spec.log.replacedParts,
+            durationMinutes: spec.log.durationMinutes,
+            cost: spec.log.cost,
+            performedAt: spec.resolvedAt,
+            createdAt: spec.resolvedAt,
+          },
+        });
+      }
+    }
+
+    // CNC-01 için örnek periyodik bakım kaydı (zaman çizelgesinde bakım türü örneği)
+    const existingCncPreventiveLog = await prisma.maintenanceLog.findFirst({
+      where: {
+        organizationId: organization.id,
+        machineId: cncMachine.id,
+        summary: "Aylık kızak yağlama ve eksen boşluk kontrolü tamamlandı",
+      },
+      select: { id: true },
+    });
+
+    if (!existingCncPreventiveLog) {
+      const preventiveAt = new Date(nowMs - 14 * dayMs);
+      await prisma.maintenanceLog.create({
+        data: {
+          organizationId: organization.id,
+          machineId: cncMachine.id,
+          performedById: technician.id,
+          type: MaintenanceType.PREVENTIVE,
+          summary: "Aylık kızak yağlama ve eksen boşluk kontrolü tamamlandı",
+          details: "X-Y-Z eksen kızak yağlama pompası ve yağ hatları kontrol edildi.",
+          replacedParts: "Kızak yağı 5L (ISO VG 68)",
+          durationMinutes: 50,
+          cost: 620.0,
+          performedAt: preventiveAt,
+          createdAt: preventiveAt,
         },
       });
     }

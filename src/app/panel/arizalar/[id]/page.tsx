@@ -36,6 +36,7 @@ import {
   FaultStatusBadge,
   MachineCriticalityBadge,
   MachineStatusBadge,
+  RecurringFaultBadge,
 } from "@/components/ui/status-badges";
 import { FAULT_CATEGORY_LABELS } from "@/lib/domain-labels";
 import { isActiveFaultStatus } from "@/lib/fault-workflow";
@@ -158,6 +159,7 @@ async function FaultDetailContent({ params }: FaultDetailPageProps) {
               </span>
               <FaultStatusBadge status={fault.status} />
               <FaultPriorityBadge priority={fault.priority} />
+              {fault.isRecurring ? <RecurringFaultBadge /> : null}
               {fault.machineStopped ? (
                 <Badge variant="danger">
                   <OctagonAlert aria-hidden="true" />

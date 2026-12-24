@@ -1,10 +1,14 @@
 import { revalidatePath } from "next/cache";
-import { NextResponse, type NextRequest } from "next/server";
+import { after, NextResponse, type NextRequest } from "next/server";
 import { FaultStatus, MachineStatus, MediaType } from "@/generated/prisma/enums";
 import {
   faultReportFormSchema,
   MAX_FAULT_PHOTOS,
 } from "@/lib/validation/faults";
+import {
+  markAiAnalysisPending,
+  runFaultAiAnalysis,
+} from "@/server/ai-analysis";
 import { buildFaultMediaUrl } from "@/server/faults";
 import {
   ImageUploadValidationError,
@@ -257,6 +261,16 @@ export async function POST(request: NextRequest) {
     revalidatePath("/panel/makineler");
     revalidatePath(`/panel/makineler/${machine.id}`);
     revalidatePath(`/m/${machine.qrToken}`);
+
+    // Yapay zekâ analizini arka planda başlat; yanıt beklemez ve analiz hatası arıza kaydını etkilemez
+    markAiAnalysisPending(organizationId, createdFault.id);
+    after(async () => {
+      await runFaultAiAnalysis({
+        organizationId,
+        faultId: createdFault.id,
+        requestedByUserId: session.user.id,
+      });
+    });
 
     return NextResponse.json(
       {

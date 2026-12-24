@@ -11,6 +11,7 @@ import {
   OctagonAlert,
   Plus,
   Search,
+  Sparkles,
   TriangleAlert,
   User,
   Wrench,
@@ -300,6 +301,12 @@ async function FaultsPageContent({ searchParams }: FaultsPageProps) {
                       <Badge variant="neutral">
                         <Camera aria-hidden="true" />
                         <span>{fault.photoCount} fotoğraf</span>
+                      </Badge>
+                    ) : null}
+                    {fault.aiConfidenceLevel ? (
+                      <Badge variant="info">
+                        <Sparkles aria-hidden="true" />
+                        <span>Yapay Zekâ Analizi</span>
                       </Badge>
                     ) : null}
                   </div>

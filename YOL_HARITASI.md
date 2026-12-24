@@ -24,7 +24,7 @@ Büyük (major) sürümler sabittir. Tam sürüm numaraları Faz 1 sonunda `npm 
 | ORM | Prisma | 7.x | 7.10.1 |
 | Doğrulama | Zod | 4.x | 4.6.7 |
 | Kimlik doğrulama | Better Auth (veya Auth.js v5) | güncel | Better Auth 1.7.30 |
-| Yapay zekâ | @anthropic-ai/sdk, model: `claude-sonnet-5-5` | güncel | |
+| Yapay zekâ | @anthropic-ai/sdk, model: `claude-sonnet-5-5` | güncel | 1.25.0 |
 | Görsel işleme | sharp | güncel | 0.35.6 |
 | QR | qrcode | güncel | 1.5.4 |
 | Grafik | Recharts | güncel | |
@@ -52,7 +52,7 @@ Ayrıntılar `.cursor/rules/` klasöründeki kural dosyalarındadır. Her fazın
 | 7 | [QR kod üretimi ve okutma akışı](yol-haritasi/faz-7.md) | [x] |
 | 8 | [Arıza bildirimi (form + fotoğraf)](yol-haritasi/faz-8.md) | [x] |
 | 9 | [Sesle arıza bildirimi](yol-haritasi/faz-9.md) | [x] |
-| 10 | [Yapay zekâ arıza analizi](yol-haritasi/faz-10.md) | [ ] |
+| 10 | [Yapay zekâ arıza analizi](yol-haritasi/faz-10.md) | [x] |
 | 11 | [Arıza iş akışı (teknisyen)](yol-haritasi/faz-11.md) | [ ] |
 | 12 | [Bakım geçmişi ve tekrar eden arıza tespiti](yol-haritasi/faz-12.md) | [ ] |
 | 13 | [Periyodik bakım ve bildirimler](yol-haritasi/faz-13.md) | [ ] |

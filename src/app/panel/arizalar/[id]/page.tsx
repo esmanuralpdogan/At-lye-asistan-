@@ -13,6 +13,7 @@ import {
   User,
 } from "lucide-react";
 import { FaultStatus, MediaType } from "@/generated/prisma/enums";
+import { FaultAiAnalysisCard } from "@/components/faults/fault-ai-analysis-card";
 import { FaultPhotoGallery } from "@/components/faults/fault-photo-gallery";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -32,6 +33,12 @@ import {
 } from "@/components/ui/status-badges";
 import { FAULT_CATEGORY_LABELS } from "@/lib/domain-labels";
 import { formatDateTimeTr, formatDurationMinutesTr } from "@/lib/format";
+import {
+  getAiAnalysisJobState,
+  getUserAiDailyQuota,
+  isClaudeApiConfigured,
+  type FaultAiAnalysisStateResponse,
+} from "@/server/ai-analysis";
 import { getFaultDetailById } from "@/server/faults";
 import { requireTenantSession } from "@/server/tenant-db";
 
@@ -58,12 +65,43 @@ function FaultDetailSkeleton() {
 
 async function FaultDetailContent({ params }: FaultDetailPageProps) {
   const { id } = await params;
-  const { tenantDb } = await requireTenantSession(`/panel/arizalar/${id}`);
-  const fault = await getFaultDetailById(tenantDb, id);
+  const { session, tenantDb } = await requireTenantSession(`/panel/arizalar/${id}`);
+  const [fault, aiQuota] = await Promise.all([
+    getFaultDetailById(tenantDb, id),
+    getUserAiDailyQuota(tenantDb, session.user.organizationId, session.user.id),
+  ]);
 
   if (!fault) {
     notFound();
   }
+
+  const jobEntry = fault.aiAnalysis
+    ? null
+    : getAiAnalysisJobState(session.user.organizationId, fault.id);
+
+  const initialAiState: FaultAiAnalysisStateResponse = fault.aiAnalysis
+    ? {
+        state: "completed",
+        analysis: fault.aiAnalysis,
+        errorMessage: null,
+        quota: aiQuota,
+        isConfigured: isClaudeApiConfigured(),
+      }
+    : jobEntry
+      ? {
+          state: jobEntry.status,
+          analysis: null,
+          errorMessage: jobEntry.errorMessage,
+          quota: aiQuota,
+          isConfigured: isClaudeApiConfigured(),
+        }
+      : {
+          state: "idle",
+          analysis: null,
+          errorMessage: null,
+          quota: aiQuota,
+          isConfigured: isClaudeApiConfigured(),
+        };
 
   const imageMedia = fault.media.filter((item) => item.type === MediaType.IMAGE);
   const isOpen =
@@ -144,6 +182,8 @@ async function FaultDetailContent({ params }: FaultDetailPageProps) {
               </p>
             </CardContent>
           </Card>
+
+          <FaultAiAnalysisCard faultId={fault.id} initialState={initialAiState} />
 
           <Card>
             <CardHeader className="border-b border-border">

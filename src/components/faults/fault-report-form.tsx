@@ -21,6 +21,7 @@ import {
   Plus,
   RotateCcw,
   Send,
+  Sparkles,
   Trash2,
   WifiOff,
 } from "lucide-react";
@@ -682,6 +683,18 @@ export function FaultReportForm({
         </CardHeader>
 
         <CardContent className="space-y-5 pt-5">
+          <div
+            role="status"
+            aria-live="polite"
+            className="flex items-start gap-3 rounded-lg border border-status-info/35 bg-status-info/10 p-3.5 text-sm text-foreground"
+          >
+            <Sparkles aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-status-info" />
+            <p className="leading-6">
+              <strong className="font-semibold">Yapay zekâ analizi arka planda başlatıldı.</strong>{" "}
+              Sayfanın beklemesine gerek yok; önerilen adımları ve güvenlik uyarılarını arıza detay
+              sayfasından takip edebilirsiniz.
+            </p>
+          </div>
           <div className="rounded-xl border border-border bg-surface-muted/70 p-4 space-y-3">
             <div className="flex flex-wrap items-center gap-2">
               <span className="rounded-md border border-border bg-surface px-2.5 py-1 font-mono text-xs font-semibold text-foreground">

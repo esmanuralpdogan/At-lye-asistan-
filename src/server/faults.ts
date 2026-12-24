@@ -1,4 +1,5 @@
 import {
+  AiConfidenceLevel,
   FaultCategory,
   FaultPriority,
   FaultStatus,
@@ -9,6 +10,10 @@ import {
 import type { Prisma } from "@/generated/prisma/client";
 import { faultIdSchema, type FaultListQuery } from "@/lib/validation/faults";
 import { machineIdSchema } from "@/lib/validation/machines";
+import {
+  serializeAiAnalysis,
+  type SerializedAiAnalysis,
+} from "@/server/ai-analysis";
 import type { TenantDb } from "@/server/tenant-db";
 
 export const FAULT_PAGE_SIZE = 12;
@@ -63,6 +68,7 @@ export type SerializedFaultListItem = {
     fullName: string;
   };
   photoCount: number;
+  aiConfidenceLevel: AiConfidenceLevel | null;
 };
 
 export type SerializedFaultDetail = SerializedFaultListItem & {
@@ -87,6 +93,7 @@ export type SerializedFaultDetail = SerializedFaultListItem & {
     fullName: string;
   } | null;
   media: SerializedFaultMediaItem[];
+  aiAnalysis: SerializedAiAnalysis | null;
 };
 
 export type FaultListSummary = {
@@ -269,6 +276,11 @@ export async function getFaultListPageData(
           },
         },
       },
+      aiAnalysis: {
+        select: {
+          confidenceLevel: true,
+        },
+      },
     },
   });
 
@@ -285,6 +297,7 @@ export async function getFaultListPageData(
     machine: row.machine,
     reportedBy: row.reportedBy,
     photoCount: row._count.media,
+    aiConfidenceLevel: row.aiAnalysis?.confidenceLevel ?? null,
   }));
 
   return {
@@ -363,6 +376,28 @@ export async function getFaultDetailById(
           createdAt: true,
         },
       },
+      aiAnalysis: {
+        select: {
+          id: true,
+          faultId: true,
+          modelName: true,
+          suggestedCategory: true,
+          suggestedPriority: true,
+          confidenceLevel: true,
+          summary: true,
+          probableCauses: true,
+          suggestedSteps: true,
+          safetyWarnings: true,
+          approvedByTechnician: true,
+          approvedAt: true,
+          createdAt: true,
+          approvedBy: {
+            select: {
+              fullName: true,
+            },
+          },
+        },
+      },
     },
   });
 
@@ -409,7 +444,9 @@ export async function getFaultDetailById(
     reportedBy: fault.reportedBy,
     assignedTo: fault.assignedTo,
     photoCount: media.filter((item) => item.type === MediaType.IMAGE).length,
+    aiConfidenceLevel: fault.aiAnalysis?.confidenceLevel ?? null,
     media,
+    aiAnalysis: fault.aiAnalysis ? serializeAiAnalysis(fault.aiAnalysis) : null,
   };
 }
 

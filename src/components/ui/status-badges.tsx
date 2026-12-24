@@ -6,14 +6,18 @@ import {
   ArrowUp,
   CheckCircle2,
   CircleAlert,
+  CircleHelp,
   Clock,
   Minus,
   PauseCircle,
+  ShieldAlert,
+  ShieldCheck,
   TriangleAlert,
   Wrench,
   type LucideIcon,
 } from "lucide-react";
 import {
+  AiConfidenceLevel,
   FaultPriority,
   FaultStatus,
   MachineCriticality,
@@ -21,6 +25,7 @@ import {
 } from "@/generated/prisma/enums";
 import { Badge } from "@/components/ui/badge";
 import {
+  AI_CONFIDENCE_LABELS,
   FAULT_PRIORITY_LABELS,
   FAULT_STATUS_LABELS,
   MACHINE_CRITICALITY_LABELS,
@@ -61,6 +66,12 @@ const MACHINE_CRITICALITY_META: Record<MachineCriticality, BadgeMeta> = {
   [MachineCriticality.MEDIUM]: { variant: "info", Icon: Minus },
   [MachineCriticality.HIGH]: { variant: "warning", Icon: ArrowUp },
   [MachineCriticality.CRITICAL]: { variant: "danger", Icon: AlertOctagon },
+};
+
+const AI_CONFIDENCE_META: Record<AiConfidenceLevel, BadgeMeta> = {
+  [AiConfidenceLevel.LOW]: { variant: "warning", Icon: CircleHelp },
+  [AiConfidenceLevel.MEDIUM]: { variant: "info", Icon: ShieldAlert },
+  [AiConfidenceLevel.HIGH]: { variant: "success", Icon: ShieldCheck },
 };
 
 /**
@@ -155,6 +166,27 @@ export function MachineArchivedBadge({ className }: { className?: string }) {
     <Badge variant="neutral" className={className}>
       <Archive aria-hidden="true" />
       <span>Arşivlendi</span>
+    </Badge>
+  );
+}
+
+/**
+ * Yapay zekâ güven seviyesi rozeti: renk, ikon ve Türkçe etiket birlikte gösterilir.
+ */
+export function AiConfidenceBadge({
+  level,
+  className,
+}: {
+  level: AiConfidenceLevel;
+  className?: string;
+}) {
+  const { variant, Icon } = AI_CONFIDENCE_META[level];
+  const label = AI_CONFIDENCE_LABELS[level] ?? level;
+
+  return (
+    <Badge variant={variant} className={className}>
+      <Icon aria-hidden="true" />
+      <span>{label}</span>
     </Badge>
   );
 }

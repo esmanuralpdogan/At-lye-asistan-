@@ -73,8 +73,8 @@ async function NewFaultContent({ searchParams }: NewFaultPageProps) {
         </h1>
         <p className="mt-1 text-sm leading-6 text-foreground-muted">
           {selectedMachine
-            ? "Makine otomatik seçildi. Kısa bilgi ve varsa fotoğraf ekleyip tek dokunuşla gönderin."
-            : "Arıza yaşanan makineyi seçip kısa açıklama ve fotoğraf ekleyerek bildirimi kaydedin."}
+            ? "Makine otomatik seçildi. Yazıyla veya sesle açıklama ve varsa fotoğraf ekleyip tek dokunuşla gönderin."
+            : "Arıza yaşanan makineyi seçip yazıyla veya sesle açıklama ve fotoğraf ekleyerek bildirimi kaydedin."}
         </p>
       </header>
 

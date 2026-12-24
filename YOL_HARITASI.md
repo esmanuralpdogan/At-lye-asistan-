@@ -51,7 +51,7 @@ Ayrıntılar `.cursor/rules/` klasöründeki kural dosyalarındadır. Her fazın
 | 6 | [Makine envanteri](yol-haritasi/faz-6.md) | [x] |
 | 7 | [QR kod üretimi ve okutma akışı](yol-haritasi/faz-7.md) | [x] |
 | 8 | [Arıza bildirimi (form + fotoğraf)](yol-haritasi/faz-8.md) | [x] |
-| 9 | [Sesle arıza bildirimi](yol-haritasi/faz-9.md) | [ ] |
+| 9 | [Sesle arıza bildirimi](yol-haritasi/faz-9.md) | [x] |
 | 10 | [Yapay zekâ arıza analizi](yol-haritasi/faz-10.md) | [ ] |
 | 11 | [Arıza iş akışı (teknisyen)](yol-haritasi/faz-11.md) | [ ] |
 | 12 | [Bakım geçmişi ve tekrar eden arıza tespiti](yol-haritasi/faz-12.md) | [ ] |

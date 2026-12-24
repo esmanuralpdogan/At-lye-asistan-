@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import dynamic from "next/dynamic";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -119,6 +120,38 @@ type FaultReportFormProps = {
 };
 
 const DRAFT_CHANGE_EVENT = "atolye:fault-draft-change";
+const MAX_DESCRIPTION_LENGTH = 2000;
+
+const FaultVoiceInput = dynamic(
+  () => import("./fault-voice-input").then((mod) => mod.FaultVoiceInput),
+  {
+    ssr: false,
+    loading: () => (
+      <div
+        aria-hidden="true"
+        className="h-32 animate-pulse rounded-xl border border-border bg-surface-muted/60"
+      />
+    ),
+  }
+);
+
+function subscribeSpeechSupport(): () => void {
+  return () => {};
+}
+
+function getSpeechSupportSnapshot(): boolean {
+  if (typeof window === "undefined") {
+    return false;
+  }
+  const speechWindow = window as Window & {
+    SpeechRecognition?: unknown;
+    webkitSpeechRecognition?: unknown;
+  };
+  return (
+    typeof speechWindow.SpeechRecognition === "function" ||
+    typeof speechWindow.webkitSpeechRecognition === "function"
+  );
+}
 
 function getDraftStorageKey(preselectedMachineId: string | null): string {
   return preselectedMachineId
@@ -305,7 +338,15 @@ export function FaultReportForm({
   const [uploadProgress, setUploadProgress] = useState<number>(0);
   const [uploadStage, setUploadStage] = useState<"idle" | "uploading" | "processing">("idle");
   const [createdFault, setCreatedFault] = useState<CreatedFaultResponse | null>(null);
+  const [isVoiceListening, setIsVoiceListening] = useState(false);
 
+  const isSpeechSupported = useSyncExternalStore(
+    subscribeSpeechSupport,
+    getSpeechSupportSnapshot,
+    () => false
+  );
+
+  const descriptionInputRef = useRef<HTMLTextAreaElement | null>(null);
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
   const galleryInputRef = useRef<HTMLInputElement | null>(null);
   const photosRef = useRef<QueuedPhoto[]>([]);
@@ -324,6 +365,11 @@ export function FaultReportForm({
 
   const values = editedValues ?? storedDraft ?? getDefaultDraft(lockedMachineId);
   const draftRestored = editedValues === null && storedDraft !== null && !createdFault;
+  const latestValuesRef = useRef<DraftValues>(values);
+
+  useEffect(() => {
+    latestValuesRef.current = values;
+  }, [values]);
 
   const activeMachine = useMemo(() => {
     if (preselectedMachine) {
@@ -333,7 +379,8 @@ export function FaultReportForm({
   }, [preselectedMachine, availableMachines, values.machineId]);
 
   function updateFields(patch: Partial<DraftValues>) {
-    const nextValues: DraftValues = { ...values, ...patch };
+    const nextValues: DraftValues = { ...latestValuesRef.current, ...patch };
+    latestValuesRef.current = nextValues;
     setEditedValues(nextValues);
     writeDraftStorage(draftStorageKey, nextValues, lockedMachineId);
     setSummaryError(null);
@@ -359,7 +406,9 @@ export function FaultReportForm({
   }
 
   function handleClearDraft() {
-    setEditedValues(getDefaultDraft(lockedMachineId));
+    const emptyDraft = getDefaultDraft(lockedMachineId);
+    latestValuesRef.current = emptyDraft;
+    setEditedValues(emptyDraft);
     setFieldErrors({});
     setSummaryError(null);
     setIsNetworkError(false);
@@ -456,8 +505,10 @@ export function FaultReportForm({
     for (const item of photos) {
       URL.revokeObjectURL(item.previewUrl);
     }
+    const emptyDraft = getDefaultDraft(lockedMachineId);
+    latestValuesRef.current = emptyDraft;
     setPhotos([]);
-    setEditedValues(getDefaultDraft(lockedMachineId));
+    setEditedValues(emptyDraft);
     setFieldErrors({});
     setSummaryError(null);
     setIsNetworkError(false);
@@ -870,7 +921,7 @@ export function FaultReportForm({
       </div>
 
       {/* Arıza Açıklaması */}
-      <div className="space-y-1.5">
+      <div className="space-y-2.5">
         <div className="flex items-center justify-between gap-2">
           <label
             htmlFor="fault-description"
@@ -879,15 +930,33 @@ export function FaultReportForm({
             Açıklama <span className="text-status-danger">*</span>
           </label>
           <span className="font-mono text-xs text-foreground-muted">
-            {values.description.length}/2000
+            {values.description.length}/{MAX_DESCRIPTION_LENGTH}
           </span>
         </div>
+
+        {/* Web Speech API (tr-TR) — yalnızca destekleyen tarayıcılarda lazy load ile yüklenir */}
+        {isSpeechSupported ? (
+          <FaultVoiceInput
+            description={values.description}
+            maxLength={MAX_DESCRIPTION_LENGTH}
+            disabled={isSubmitting}
+            onDescriptionChange={(nextDescription) =>
+              updateFields({ description: nextDescription })
+            }
+            onFocusDescription={() => {
+              descriptionInputRef.current?.focus();
+            }}
+            onListeningChange={setIsVoiceListening}
+          />
+        ) : null}
+
         <textarea
+          ref={descriptionInputRef}
           id="fault-description"
           name="description"
           required
           rows={4}
-          maxLength={2000}
+          maxLength={MAX_DESCRIPTION_LENGTH}
           value={values.description}
           onChange={(event) => updateFields({ description: event.target.value })}
           placeholder="Ne zaman başladı, ekranda hata kodu var mı, koku/ses/sızıntı gözlemlediniz mi?"
@@ -895,7 +964,12 @@ export function FaultReportForm({
           aria-describedby={
             fieldErrors.description?.[0] ? "fault-description-error" : "fault-description-help"
           }
-          className="flex min-h-32 w-full rounded-lg border border-input bg-surface px-3.5 py-3 text-base leading-6 text-foreground shadow-2xs transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/30"
+          className={cn(
+            "flex min-h-32 w-full rounded-lg border bg-surface px-3.5 py-3 text-base leading-6 text-foreground shadow-2xs transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/30",
+            isVoiceListening
+              ? "border-status-danger/60 ring-2 ring-status-danger/20"
+              : "border-input"
+          )}
         />
         {fieldErrors.description?.[0] ? (
           <p
@@ -907,7 +981,8 @@ export function FaultReportForm({
           </p>
         ) : (
           <p id="fault-description-help" className="text-xs leading-5 text-foreground-muted">
-            Teknisyenin doğru parçayla gelmesi için gördüğünüz belirtileri yazın.
+            Teknisyenin doğru parçayla gelmesi için gördüğünüz belirtileri yazın
+            {isSpeechSupported ? " veya yukarıdaki mikrofonla anlatın." : "."}
           </p>
         )}
       </div>

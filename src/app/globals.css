@@ -98,6 +98,38 @@ html {
   outline-offset: 2px;
 }
 
+/* Sesli arıza bildirimi kayıt dalga animasyonu */
+@keyframes voice-wave {
+  0%,
+  100% {
+    transform: scaleY(0.45);
+    opacity: 0.7;
+  }
+  50% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .voice-wave-bar {
+    transform-origin: bottom;
+    animation: voice-wave 0.9s ease-in-out infinite;
+  }
+
+  .voice-wave-bar-2 {
+    animation-delay: 0.15s;
+  }
+
+  .voice-wave-bar-3 {
+    animation-delay: 0.3s;
+  }
+
+  .voice-wave-bar-4 {
+    animation-delay: 0.45s;
+  }
+}
+
 /* A4 QR etiket baskı kuralları */
 @page {
   size: A4 portrait;

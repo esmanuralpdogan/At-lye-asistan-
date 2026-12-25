@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import {
+  BarChart3,
   Bell,
   Building2,
   CalendarClock,
@@ -208,8 +209,14 @@ async function ProtectedPanelContent() {
               yönetebilirsiniz.
             </CardDescription>
           </CardHeader>
-          <CardFooter className="bg-transparent">
+          <CardFooter className="flex flex-wrap gap-2 bg-transparent">
             <Button asChild size="lg">
+              <Link href="/panel/yonetim">
+                <BarChart3 aria-hidden="true" className="size-4" />
+                <span>Yönetici Paneli</span>
+              </Link>
+            </Button>
+            <Button asChild variant="secondary">
               <Link href="/panel/makineler/yeni">
                 <Plus aria-hidden="true" className="size-4" />
                 <span>Yeni Makine Ekle</span>

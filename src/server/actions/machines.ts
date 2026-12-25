@@ -8,6 +8,7 @@ import {
   type MachineFormRawValues,
 } from "@/lib/validation/machines";
 import { AuthorizationError } from "@/server/authorization";
+import { invalidateAdminDashboardCache } from "@/server/dashboard-cache";
 import { generateMachineQrToken } from "@/server/qr-tokens";
 import { checkRateLimit } from "@/server/rate-limit";
 import { assertRoleWithTenantDb } from "@/server/tenant-db";
@@ -55,7 +56,7 @@ function isUniqueConstraintError(error: unknown): boolean {
   );
 }
 
-function revalidateMachinePaths(machineId?: string): void {
+function revalidateMachinePaths(organizationId: string, machineId?: string): void {
   revalidatePath("/panel/makineler");
   revalidatePath("/panel/makineler/qr-etiketler");
   revalidatePath("/panel");
@@ -63,6 +64,7 @@ function revalidateMachinePaths(machineId?: string): void {
     revalidatePath(`/panel/makineler/${machineId}`);
     revalidatePath(`/panel/makineler/${machineId}/duzenle`);
   }
+  invalidateAdminDashboardCache(organizationId, "action");
 }
 
 export async function createMachineAction(
@@ -156,7 +158,7 @@ export async function createMachineAction(
       },
     });
 
-    revalidateMachinePaths(created.id);
+    revalidateMachinePaths(session.user.organizationId, created.id);
 
     return {
       status: "success",
@@ -305,7 +307,7 @@ export async function updateMachineAction(
       },
     });
 
-    revalidateMachinePaths(updated.id);
+    revalidateMachinePaths(session.user.organizationId, updated.id);
 
     return {
       status: "success",
@@ -392,7 +394,7 @@ export async function archiveMachineAction(rawMachineId: string): Promise<Machin
       data: { archivedAt: new Date() },
     });
 
-    revalidateMachinePaths(target.id);
+    revalidateMachinePaths(session.user.organizationId, target.id);
 
     return {
       status: "success",
@@ -466,7 +468,7 @@ export async function restoreMachineAction(rawMachineId: string): Promise<Machin
       data: { archivedAt: null },
     });
 
-    revalidateMachinePaths(target.id);
+    revalidateMachinePaths(session.user.organizationId, target.id);
 
     return {
       status: "success",
@@ -536,7 +538,7 @@ export async function regenerateMachineQrTokenAction(
       data: { qrToken: nextQrToken },
     });
 
-    revalidateMachinePaths(target.id);
+    revalidateMachinePaths(session.user.organizationId, target.id);
 
     return {
       status: "success",

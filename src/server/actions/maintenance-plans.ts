@@ -11,6 +11,7 @@ import {
   type MaintenancePlanFormRawValues,
 } from "@/lib/validation/maintenance-plans";
 import { AuthorizationError } from "@/server/authorization";
+import { invalidateAdminDashboardCache } from "@/server/dashboard-cache";
 import { db } from "@/server/db";
 import { checkRateLimit } from "@/server/rate-limit";
 import { assertRoleWithTenantDb } from "@/server/tenant-db";
@@ -40,13 +41,14 @@ function getStringField(formData: FormData, key: string): string {
   return typeof value === "string" ? value : "";
 }
 
-function revalidateMaintenancePaths(machineId?: string): void {
+function revalidateMaintenancePaths(organizationId: string, machineId?: string): void {
   revalidatePath("/panel/bakim");
   revalidatePath("/panel");
   revalidatePath("/panel/bildirimler");
   if (machineId) {
     revalidatePath(`/panel/makineler/${machineId}`);
   }
+  invalidateAdminDashboardCache(organizationId, "action");
 }
 
 export async function createMaintenancePlanAction(
@@ -124,7 +126,7 @@ export async function createMaintenancePlanAction(
       select: { id: true },
     });
 
-    revalidateMaintenancePaths(machine.id);
+    revalidateMaintenancePaths(session.user.organizationId, machine.id);
     return {
       status: "success",
       message: "Periyodik bakım planı oluşturuldu.",
@@ -227,9 +229,9 @@ export async function updateMaintenancePlanAction(
       },
     });
 
-    revalidateMaintenancePaths(existing.machineId);
+    revalidateMaintenancePaths(session.user.organizationId, existing.machineId);
     if (existing.machineId !== machine.id) {
-      revalidateMaintenancePaths(machine.id);
+      revalidateMaintenancePaths(session.user.organizationId, machine.id);
     }
 
     return {
@@ -291,7 +293,7 @@ export async function toggleMaintenancePlanActiveAction(
       data: { isActive: Boolean(nextActive) },
     });
 
-    revalidateMaintenancePaths(existing.machineId);
+    revalidateMaintenancePaths(session.user.organizationId, existing.machineId);
     return {
       status: "success",
       message: nextActive
@@ -414,7 +416,7 @@ export async function completeMaintenancePlanAction(
       });
     });
 
-    revalidateMaintenancePaths(plan.machineId);
+    revalidateMaintenancePaths(session.user.organizationId, plan.machineId);
     return {
       status: "success",
       message: "Bakım tamamlandı, geçmişe eklendi ve sonraki bakım tarihi güncellendi.",

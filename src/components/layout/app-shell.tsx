@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  BarChart3,
   CalendarClock,
   ClipboardCheck,
   Cog,
@@ -47,6 +48,7 @@ type AppShellProps = {
 
 const NAV_ICONS: Record<NavIconKey, typeof LayoutDashboard> = {
   dashboard: LayoutDashboard,
+  analytics: BarChart3,
   machines: Cog,
   faults: TriangleAlert,
   tasks: ClipboardCheck,
@@ -190,10 +192,10 @@ export function AppShell({
       {/* Mobil Alt Gezinme Çubuğu */}
       <nav
         aria-label="Mobil alt menü"
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface/95 px-2 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] backdrop-blur-xs md:hidden print:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface/95 px-1 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] backdrop-blur-xs md:hidden print:hidden"
       >
         <ul
-          className="mx-auto grid max-w-md gap-1"
+          className="mx-auto grid max-w-md gap-0.5 sm:gap-1"
           style={{
             gridTemplateColumns: `repeat(${Math.max(1, mobileItems.length)}, minmax(0, 1fr))`,
           }}
@@ -203,12 +205,12 @@ export function AppShell({
             const active = isNavItemActive(pathname, item);
 
             return (
-              <li key={item.href}>
+              <li key={item.href} className="min-w-0">
                 <Link
                   href={item.href}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "relative flex min-h-12 flex-col items-center justify-center gap-1 rounded-lg px-1 py-1.5 text-[11px] font-semibold transition-colors sm:px-2 sm:text-xs",
+                    "relative flex min-h-12 flex-col items-center justify-center gap-1 rounded-lg px-0.5 py-1.5 text-[11px] font-semibold transition-colors sm:px-2 sm:text-xs",
                     active
                       ? "bg-primary/10 text-primary"
                       : "text-foreground-muted hover:bg-surface-muted hover:text-foreground"
@@ -221,7 +223,7 @@ export function AppShell({
                     />
                   ) : null}
                   <Icon aria-hidden="true" className="size-5 shrink-0" />
-                  <span className="truncate">{item.shortLabel}</span>
+                  <span className="max-w-full truncate">{item.shortLabel}</span>
                 </Link>
               </li>
             );

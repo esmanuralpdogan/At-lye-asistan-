@@ -10,6 +10,7 @@ import {
   runFaultAiAnalysis,
 } from "@/server/ai-analysis";
 import { buildFaultMediaUrl } from "@/server/faults";
+import { invalidateAdminDashboardCache } from "@/server/dashboard-cache";
 import {
   ImageUploadValidationError,
   validateAndProcessFaultImage,
@@ -278,6 +279,7 @@ export async function POST(request: NextRequest) {
     revalidatePath("/panel/makineler");
     revalidatePath(`/panel/makineler/${machine.id}`);
     revalidatePath(`/m/${machine.qrToken}`);
+    invalidateAdminDashboardCache(organizationId, "route");
 
     // Yapay zekâ analizini arka planda başlat; yanıt beklemez ve analiz hatası arıza kaydını etkilemez
     markAiAnalysisPending(organizationId, createdFault.id);

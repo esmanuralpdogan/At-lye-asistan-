@@ -77,6 +77,15 @@ const nextConfig: NextConfig = {
         ],
       },
       {
+        source: "/api/admin/dashboard/export",
+        headers: [
+          {
+            key: "Content-Security-Policy",
+            value: "default-src 'none'; sandbox",
+          },
+        ],
+      },
+      {
         source: "/api/fault-media/:id",
         headers: [
           {

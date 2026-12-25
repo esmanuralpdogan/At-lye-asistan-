@@ -2,6 +2,7 @@ import { UserRole } from "@/generated/prisma/enums";
 
 export type NavIconKey =
   | "dashboard"
+  | "analytics"
   | "machines"
   | "faults"
   | "tasks"
@@ -34,6 +35,13 @@ export const APP_NAV_ITEMS: ReadonlyArray<NavItem> = [
     shortLabel: "Özet",
     icon: "dashboard",
     exact: true,
+  },
+  {
+    href: "/panel/yonetim",
+    label: "Yönetici Paneli",
+    shortLabel: "Yönetim",
+    icon: "analytics",
+    roles: [UserRole.ADMIN],
   },
   {
     href: "/panel/makineler",

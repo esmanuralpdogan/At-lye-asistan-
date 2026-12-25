@@ -145,7 +145,8 @@ html {
     print-color-adjust: exact;
   }
 
-  .qr-label-card {
+  .qr-label-card,
+  .dashboard-print-card {
     break-inside: avoid;
     page-break-inside: avoid;
   }

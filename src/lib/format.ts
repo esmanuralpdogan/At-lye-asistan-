@@ -41,6 +41,25 @@ const longDateTrFormatter = new Intl.DateTimeFormat("tr-TR", {
   timeZone: "Europe/Istanbul",
 });
 
+const decimalTrFormatter = new Intl.NumberFormat("tr-TR", {
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 1,
+});
+
+export function formatHoursTr(hours: number | null): string {
+  if (hours === null || !Number.isFinite(hours) || hours < 0) {
+    return "—";
+  }
+  return `${decimalTrFormatter.format(hours)} saat`;
+}
+
+export function formatPercentTr(percent: number | null): string {
+  if (percent === null || !Number.isFinite(percent)) {
+    return "—";
+  }
+  return `%${decimalTrFormatter.format(percent)}`;
+}
+
 export function formatCurrencyTry(amount: number | null): string {
   if (amount === null || !Number.isFinite(amount)) {
     return "Belirtilmedi";

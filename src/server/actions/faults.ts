@@ -29,6 +29,7 @@ import {
   type SerializedAiAnalysis,
 } from "@/server/ai-analysis";
 import { AuthorizationError } from "@/server/authorization";
+import { invalidateAdminDashboardCache } from "@/server/dashboard-cache";
 import { syncRecurringFaultFlagsForMachineCategory } from "@/server/machine-history";
 import { checkRateLimit } from "@/server/rate-limit";
 import { assertRoleWithTenantDb, type TenantDb } from "@/server/tenant-db";
@@ -78,6 +79,7 @@ function extractRawResolutionValues(formData: FormData): FaultResolutionFormRawV
 }
 
 function revalidateFaultWorkflowPaths(params: {
+  organizationId: string;
   faultId: string;
   machineId?: string;
   machineQrToken?: string;
@@ -93,6 +95,7 @@ function revalidateFaultWorkflowPaths(params: {
   if (params.machineQrToken) {
     revalidatePath(`/m/${params.machineQrToken}`);
   }
+  invalidateAdminDashboardCache(params.organizationId, "action");
 }
 
 function computeEstimatedDowntimeCost(params: {
@@ -257,6 +260,7 @@ export async function assignFaultTechnicianAction(rawInput: {
       });
 
       revalidateFaultWorkflowPaths({
+        organizationId: session.user.organizationId,
         faultId: fault.id,
         machineId: fault.machineId,
         machineQrToken: fault.machine.qrToken,
@@ -308,6 +312,7 @@ export async function assignFaultTechnicianAction(rawInput: {
     });
 
     revalidateFaultWorkflowPaths({
+      organizationId: session.user.organizationId,
       faultId: fault.id,
       machineId: fault.machineId,
       machineQrToken: fault.machine.qrToken,
@@ -513,6 +518,7 @@ export async function updateFaultStatusAction(rawInput: {
     });
 
     revalidateFaultWorkflowPaths({
+      organizationId,
       faultId: fault.id,
       machineId: fault.machineId,
       machineQrToken: fault.machine.qrToken,
@@ -734,6 +740,7 @@ export async function saveFaultResolutionAction(
       });
 
       revalidateFaultWorkflowPaths({
+        organizationId,
         faultId: fault.id,
         machineId: fault.machineId,
         machineQrToken: fault.machine.qrToken,
@@ -778,6 +785,7 @@ export async function saveFaultResolutionAction(
     });
 
     revalidateFaultWorkflowPaths({
+      organizationId,
       faultId: fault.id,
       machineId: fault.machineId,
       machineQrToken: fault.machine.qrToken,
@@ -934,6 +942,7 @@ export async function submitAiAnalysisFeedbackAction(rawInput: {
     }
 
     revalidateFaultWorkflowPaths({
+      organizationId: session.user.organizationId,
       faultId,
       machineId: existing.fault.machineId,
       machineQrToken: existing.fault.machine.qrToken,

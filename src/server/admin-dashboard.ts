@@ -5,6 +5,12 @@ import {
   MachineStatus,
   MaintenanceType,
 } from "@/generated/prisma/enums";
+import {
+  computeTotalMaintenanceCost,
+  resolveEffectiveHourlyRate,
+  roundCurrency,
+  toPositiveFiniteNumber,
+} from "@/lib/cost-calculation";
 import { FAULT_CATEGORY_LABELS } from "@/lib/domain-labels";
 import { ACTIVE_FAULT_STATUSES } from "@/lib/fault-workflow";
 import {
@@ -260,21 +266,20 @@ export async function getCachedAdminDashboardData(
     ),
   ]);
 
-  const orgHourlyCost = decimalToNumber(organization?.hourlyDowntimeCost);
-  const fallbackOrgRate = orgHourlyCost !== null && orgHourlyCost > 0 ? orgHourlyCost : 0;
+  const orgHourlyCost = toPositiveFiniteNumber(organization?.hourlyDowntimeCost);
+  const fallbackOrgRate = orgHourlyCost ?? 0;
 
   // Makine saatlik duruş maliyeti haritası (makineye özel tanımlı değilse işletme varsayılanı)
   const machineRateMap = new Map<string, { rate: number; usesOrgFallback: boolean }>();
   for (const machine of machines) {
-    const machineRate = decimalToNumber(machine.hourlyDowntimeCost);
-    if (machineRate !== null && machineRate > 0) {
-      machineRateMap.set(machine.id, { rate: machineRate, usesOrgFallback: false });
-    } else {
-      machineRateMap.set(machine.id, {
-        rate: fallbackOrgRate,
-        usesOrgFallback: fallbackOrgRate > 0,
-      });
-    }
+    const resolved = resolveEffectiveHourlyRate({
+      machineHourlyCost: machine.hourlyDowntimeCost,
+      organizationHourlyCost: orgHourlyCost,
+    });
+    machineRateMap.set(machine.id, {
+      rate: resolved.hourlyRate ?? 0,
+      usesOrgFallback: resolved.usesOrganizationFallback,
+    });
   }
 
   // Makine bazlı arıza ve duruş özetleri
@@ -352,16 +357,17 @@ export async function getCachedAdminDashboardData(
     const faultCount = faultStat?.faultCount ?? 0;
     const stoppedCount = faultStat?.stoppedFaultCount ?? 0;
     const downtimeMinutes = faultStat?.downtimeMinutes ?? 0;
-    const downtimeHours = roundTwo(downtimeMinutes / 60);
     const rateInfo = machineRateMap.get(machine.id) ?? {
       rate: fallbackOrgRate,
       usesOrgFallback: fallbackOrgRate > 0,
     };
-    const machineDowntimeCost = roundTwo((downtimeMinutes / 60) * rateInfo.rate);
-    const machinePartsCost = partsStat?.cost ?? 0;
-    const totalCost = roundTwo(machineDowntimeCost + machinePartsCost);
+    const costBreakdown = computeTotalMaintenanceCost({
+      downtimeMinutes,
+      hourlyRate: rateInfo.rate,
+      partsCost: partsStat?.cost ?? 0,
+    });
 
-    totalDowntimeCost = roundTwo(totalDowntimeCost + machineDowntimeCost);
+    totalDowntimeCost = roundCurrency(totalDowntimeCost + costBreakdown.downtimeCost);
 
     machineBreakdown.push({
       machineId: machine.id,
@@ -375,13 +381,13 @@ export async function getCachedAdminDashboardData(
       openFaultCount: machineOpenMap.get(machine.id) ?? 0,
       stoppedFaultCount: stoppedCount,
       downtimeMinutes,
-      downtimeHours,
+      downtimeHours: costBreakdown.downtimeHours,
       hourlyRate: rateInfo.rate,
       usesOrgFallbackRate: rateInfo.usesOrgFallback,
-      downtimeCost: machineDowntimeCost,
-      partsCost: machinePartsCost,
+      downtimeCost: costBreakdown.downtimeCost,
+      partsCost: costBreakdown.partsCost,
       maintenanceLogCount: partsStat?.count ?? 0,
-      totalCost,
+      totalCost: costBreakdown.totalCost,
     });
   }
 

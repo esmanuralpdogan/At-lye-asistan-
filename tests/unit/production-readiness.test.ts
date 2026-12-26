@@ -1,0 +1,178 @@
+import { describe, expect, it } from "vitest";
+import {
+  EnvValidationError,
+  getProductionConfigWarnings,
+  validateEnv,
+} from "@/server/env";
+import {
+  redactSensitiveData,
+  redactSensitiveString,
+  sanitizeUrlPath,
+  serializeSafeError,
+} from "@/server/logger";
+
+const VALID_DEV_ENV = {
+  NODE_ENV: "development",
+  DATABASE_URL: "postgresql://atolye_user:testpass@localhost:5432/atolye_asistani?schema=public",
+};
+
+const VALID_PROD_ENV = {
+  NODE_ENV: "production",
+  APP_URL: "https://atolye.ornek.com",
+  DATABASE_URL: "postgresql://atolye_user:strongpass@localhost:5432/atolye_asistani?schema=public",
+  AUTH_SECRET: "a8f5f167f44f4964e6c998dee827110c9a8f5f167f44f",
+  ANTHROPIC_API_KEY: "sk-ant-api03-test-valid-placeholder-key",
+  CLAUDE_MODEL: "claude-sonnet-5-5",
+  AI_DAILY_LIMIT_PER_USER: "25",
+  RESEND_API_KEY: "re_test_valid_placeholder_key",
+  EMAIL_FROM: "Atölye Asistanı <bildirim@atolye.ornek.com>",
+  CRON_SECRET: "c9b8a7d6e5f403928172635445362718c9b8a7d6e5f4",
+  LOG_LEVEL: "info",
+};
+
+describe("Ortam değişkeni Zod doğrulaması (src/server/env.ts)", () => {
+  it("geçerli geliştirme ve üretim yapılandırmalarını doğrular", () => {
+    const dev = validateEnv(VALID_DEV_ENV);
+    expect(dev.NODE_ENV).toBe("development");
+    expect(dev.APP_URL).toBe("http://localhost:3000");
+    expect(dev.AI_DAILY_LIMIT_PER_USER).toBe(20);
+    expect(dev.LOG_LEVEL).toBe("debug");
+
+    const prod = validateEnv(VALID_PROD_ENV);
+    expect(prod.NODE_ENV).toBe("production");
+    expect(prod.APP_URL).toBe("https://atolye.ornek.com");
+    expect(prod.AI_DAILY_LIMIT_PER_USER).toBe(25);
+    expect(prod.LOG_LEVEL).toBe("info");
+    expect(getProductionConfigWarnings(prod)).toEqual([]);
+  });
+
+  it("DATABASE_URL eksik veya geçersizse reddeder ve gerçek bağlantı dizesini hataya yazmaz", () => {
+    expect(() => validateEnv({ NODE_ENV: "development" })).toThrow(EnvValidationError);
+
+    const badUrl = "mysql://secretuser:SuperSecret123@db.internal/app";
+    try {
+      validateEnv({ NODE_ENV: "development", DATABASE_URL: badUrl });
+      expect.unreachable("EnvValidationError bekleniyordu");
+    } catch (error) {
+      expect(error).toBeInstanceOf(EnvValidationError);
+      const err = error as EnvValidationError;
+      expect(err.issues.some((i) => i.variable === "DATABASE_URL")).toBe(true);
+      expect(err.message).not.toContain("SuperSecret123");
+      expect(err.message).not.toContain("secretuser");
+    }
+  });
+
+  it("üretimde eksik/kısa/örnek AUTH_SECRET ve eksik APP_URL değerlerini reddeder", () => {
+    try {
+      validateEnv({
+        NODE_ENV: "production",
+        DATABASE_URL: VALID_PROD_ENV.DATABASE_URL,
+        AUTH_SECRET: "dev-only-insecure-secret-replace-in-env-32chars",
+      });
+      expect.unreachable("EnvValidationError bekleniyordu");
+    } catch (error) {
+      expect(error).toBeInstanceOf(EnvValidationError);
+      const err = error as EnvValidationError;
+      const vars = err.issues.map((i) => i.variable);
+      expect(vars).toContain("APP_URL");
+      expect(vars).toContain("AUTH_SECRET");
+    }
+  });
+
+  it("UPLOAD_DIR public/ altındaysa, RESEND_API_KEY yanında EMAIL_FROM yoksa veya CRON_SECRET kısaysa reddeder", () => {
+    try {
+      validateEnv({
+        ...VALID_PROD_ENV,
+        UPLOAD_DIR: "./public/uploads",
+        EMAIL_FROM: "",
+        CRON_SECRET: "too-short-secret",
+        AI_DAILY_LIMIT_PER_USER: "9999",
+      });
+      expect.unreachable("EnvValidationError bekleniyordu");
+    } catch (error) {
+      expect(error).toBeInstanceOf(EnvValidationError);
+      const err = error as EnvValidationError;
+      const vars = err.issues.map((i) => i.variable);
+      expect(vars).toContain("UPLOAD_DIR");
+      expect(vars).toContain("EMAIL_FROM");
+      expect(vars).toContain("CRON_SECRET");
+      expect(vars).toContain("AI_DAILY_LIMIT_PER_USER");
+      expect(err.message).not.toContain("too-short-secret");
+    }
+  });
+
+  it("üretimde isteğe bağlı anahtarlar veya HTTPS eksikse uyarı listesi döner", () => {
+    const prodLocal = validateEnv({
+      NODE_ENV: "production",
+      APP_URL: "http://localhost:3000",
+      DATABASE_URL: VALID_PROD_ENV.DATABASE_URL,
+      AUTH_SECRET: VALID_PROD_ENV.AUTH_SECRET,
+    });
+
+    const warnings = getProductionConfigWarnings(prodLocal);
+    expect(warnings.length).toBe(4);
+    expect(warnings.some((w) => w.includes("HTTPS"))).toBe(true);
+    expect(warnings.some((w) => w.includes("CRON_SECRET"))).toBe(true);
+  });
+});
+
+describe("Üretim log düzeni ve hassas veri maskeleme (src/server/logger.ts)", () => {
+  it("metin içindeki DB URL, Bearer token, API anahtarı, e-posta ve sorgu token'larını maskeler", () => {
+    const raw =
+      "Hata: postgresql://admin:GizliSifre99@10.0.0.5:5432/prod Bearer eyJhbGciOiJIUzI1NiJ9 sk-ant-api03-secret123456789 re_live_1234567890 ali.veli@firma.com /sifre-sifirla?token=abc987xyz";
+    const redacted = redactSensitiveString(raw);
+
+    expect(redacted).not.toContain("GizliSifre99");
+    expect(redacted).not.toContain("eyJhbGciOiJIUzI1NiJ9");
+    expect(redacted).not.toContain("sk-ant-api03-secret123456789");
+    expect(redacted).not.toContain("re_live_1234567890");
+    expect(redacted).not.toContain("ali.veli@firma.com");
+    expect(redacted).not.toContain("abc987xyz");
+    expect(redacted).toContain("[REDACTED_DB_URL]");
+    expect(redacted).toContain("Bearer [REDACTED]");
+    expect(redacted).toContain("[REDACTED_EMAIL]");
+  });
+
+  it("nesne içindeki hassas anahtarları özyinelemeli olarak [REDACTED] yapar", () => {
+    const result = redactSensitiveData({
+      event: "auth_attempt",
+      password: "MyPassword123!",
+      userEmail: "usta@atolye.com",
+      nested: {
+        authorization: "Bearer secret-token",
+        inviteUrl: "https://atolye.ornek.com/davet/gizliToken",
+        safeCount: 3,
+      },
+    }) as Record<string, unknown>;
+
+    expect(result.event).toBe("auth_attempt");
+    expect(result.password).toBe("[REDACTED]");
+    expect(result.userEmail).toBe("[REDACTED]");
+    const nested = result.nested as Record<string, unknown>;
+    expect(nested.authorization).toBe("[REDACTED]");
+    expect(nested.inviteUrl).toBe("[REDACTED]");
+    expect(nested.safeCount).toBe(3);
+  });
+
+  it("URL yollarındaki sorgu dizelerini ve davet/QR token segmentlerini maskeler", () => {
+    expect(sanitizeUrlPath("/davet/superSecretInviteToken?ref=mail")).toBe("/davet/[REDACTED]");
+    expect(sanitizeUrlPath("/m/qrTokenValue123456?scan=1")).toBe("/m/[REDACTED]");
+    expect(sanitizeUrlPath("/sifre-sifirla?token=secret123")).toBe("/sifre-sifirla");
+    expect(sanitizeUrlPath("/panel/arizalar/clx123")).toBe("/panel/arizalar/clx123");
+  });
+
+  it("serializeSafeError yalnızca güvenli alanları döndürür ve gizli bilgileri sızdırmaz", () => {
+    const err = Object.assign(
+      new Error("Failed for postgresql://u:p@host/db user@example.com"),
+      { code: "P2002", digest: "DIGEST_12345" }
+    );
+    const serialized = serializeSafeError(err);
+
+    expect(serialized.name).toBe("Error");
+    expect(serialized.code).toBe("P2002");
+    expect(serialized.digest).toBe("DIGEST_12345");
+    const asJson = JSON.stringify(serialized);
+    expect(asJson).not.toContain("postgresql://u:p@host/db");
+    expect(asJson).not.toContain("user@example.com");
+  });
+});

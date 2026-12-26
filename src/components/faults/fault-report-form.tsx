@@ -127,12 +127,7 @@ const FaultVoiceInput = dynamic(
   () => import("./fault-voice-input").then((mod) => mod.FaultVoiceInput),
   {
     ssr: false,
-    loading: () => (
-      <div
-        aria-hidden="true"
-        className="h-32 animate-pulse rounded-xl border border-border bg-surface-muted/60"
-      />
-    ),
+    loading: () => null,
   }
 );
 
@@ -947,22 +942,6 @@ export function FaultReportForm({
           </span>
         </div>
 
-        {/* Web Speech API (tr-TR) — yalnızca destekleyen tarayıcılarda lazy load ile yüklenir */}
-        {isSpeechSupported ? (
-          <FaultVoiceInput
-            description={values.description}
-            maxLength={MAX_DESCRIPTION_LENGTH}
-            disabled={isSubmitting}
-            onDescriptionChange={(nextDescription) =>
-              updateFields({ description: nextDescription })
-            }
-            onFocusDescription={() => {
-              descriptionInputRef.current?.focus();
-            }}
-            onListeningChange={setIsVoiceListening}
-          />
-        ) : null}
-
         <textarea
           ref={descriptionInputRef}
           id="fault-description"
@@ -995,9 +974,25 @@ export function FaultReportForm({
         ) : (
           <p id="fault-description-help" className="text-xs leading-5 text-foreground-muted">
             Teknisyenin doğru parçayla gelmesi için gördüğünüz belirtileri yazın
-            {isSpeechSupported ? " veya yukarıdaki mikrofonla anlatın." : "."}
+            {isSpeechSupported ? " veya aşağıdaki mikrofonla anlatın." : "."}
           </p>
         )}
+
+        {/* Web Speech API (tr-TR) — yalnızca destekleyen tarayıcılarda lazy load ile yüklenir; alanın altında konumlandırılarak CLS engellenir */}
+        {isSpeechSupported ? (
+          <FaultVoiceInput
+            description={values.description}
+            maxLength={MAX_DESCRIPTION_LENGTH}
+            disabled={isSubmitting}
+            onDescriptionChange={(nextDescription) =>
+              updateFields({ description: nextDescription })
+            }
+            onFocusDescription={() => {
+              descriptionInputRef.current?.focus();
+            }}
+            onListeningChange={setIsVoiceListening}
+          />
+        ) : null}
       </div>
 
       {/* Makine Durdu mu? */}

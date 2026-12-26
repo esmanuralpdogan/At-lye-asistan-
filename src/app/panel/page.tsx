@@ -35,20 +35,30 @@ export const metadata: Metadata = {
   description: "Atölye Asistanı korumalı çalışma alanı.",
 };
 
-function PanelPageSkeleton() {
+function PanelCardsSkeleton() {
   return (
-    <div className="space-y-6">
-      <Skeleton className="h-24 w-full rounded-xl" />
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <Skeleton className="h-44 w-full rounded-xl" />
-        <Skeleton className="h-44 w-full rounded-xl" />
-      </div>
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <Skeleton className="h-56 w-full rounded-xl" />
+      <Skeleton className="h-56 w-full rounded-xl" />
     </div>
   );
 }
 
-async function ProtectedPanelContent() {
-  const { session, tenantDb } = await requireTenantSession("/panel");
+function PanelPageSkeleton() {
+  return (
+    <div className="space-y-6">
+      <Skeleton className="h-28 w-full rounded-xl" />
+      <PanelCardsSkeleton />
+    </div>
+  );
+}
+
+async function PanelSummaryMetrics({
+  session,
+}: {
+  session: Awaited<ReturnType<typeof requireTenantSession>>["session"];
+}) {
+  const { tenantDb } = await requireTenantSession("/panel");
   const canManageUsers = isAdminRole(session.user.role);
   const canManageWorkflow = isTechnicianOrAdmin(session.user.role);
 
@@ -59,43 +69,32 @@ async function ProtectedPanelContent() {
     activeUserCount,
     maintenanceSummary,
   ] = await Promise.all([
-      tenantDb.machine.count({ where: { archivedAt: null } }),
-      tenantDb.fault.count({
-        where: {
-          status: {
-            in: [FaultStatus.OPEN, FaultStatus.INVESTIGATING, FaultStatus.IN_PROGRESS],
-          },
+    tenantDb.machine.count({ where: { archivedAt: null } }),
+    tenantDb.fault.count({
+      where: {
+        status: {
+          in: [FaultStatus.OPEN, FaultStatus.INVESTIGATING, FaultStatus.IN_PROGRESS],
         },
-      }),
-      canManageWorkflow
-        ? tenantDb.fault.count({
-            where: {
-              assignedToId: session.user.id,
-              status: {
-                in: [FaultStatus.OPEN, FaultStatus.INVESTIGATING, FaultStatus.IN_PROGRESS],
-              },
+      },
+    }),
+    canManageWorkflow
+      ? tenantDb.fault.count({
+          where: {
+            assignedToId: session.user.id,
+            status: {
+              in: [FaultStatus.OPEN, FaultStatus.INVESTIGATING, FaultStatus.IN_PROGRESS],
             },
-          })
-        : Promise.resolve(null),
-      canManageUsers
-        ? tenantDb.user.count({ where: { isActive: true } })
-        : Promise.resolve(null),
-      getMaintenancePlanSummary(tenantDb),
-    ]);
+          },
+        })
+      : Promise.resolve(null),
+    canManageUsers
+      ? tenantDb.user.count({ where: { isActive: true } })
+      : Promise.resolve(null),
+    getMaintenancePlanSummary(tenantDb),
+  ]);
 
   return (
-    <div className="space-y-6">
-      <header className="rounded-xl border border-border bg-surface p-6 shadow-xs">
-        <p className="text-sm font-semibold text-primary">Atölye Asistanı</p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
-          Hoş geldiniz, {session.user.fullName}
-        </h1>
-        <p className="mt-2 max-w-prose text-sm leading-6 text-foreground-muted">
-          Oturumunuz ve işletme erişiminiz sunucuda doğrulandı. Sol menüden veya mobilde alt
-          gezinme çubuğundan çalışma alanları arasında geçiş yapabilirsiniz.
-        </p>
-      </header>
-
+    <>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Card>
           <CardHeader>
@@ -258,6 +257,29 @@ async function ProtectedPanelContent() {
           </CardFooter>
         </Card>
       )}
+    </>
+  );
+}
+
+async function ProtectedPanelContent() {
+  const { session } = await requireTenantSession("/panel");
+
+  return (
+    <div className="space-y-6">
+      <header className="rounded-xl border border-border bg-surface p-6 shadow-xs">
+        <p className="text-sm font-semibold text-primary">Atölye Asistanı</p>
+        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+          Hoş geldiniz, {session.user.fullName}
+        </h1>
+        <p className="mt-2 max-w-prose text-sm leading-6 text-foreground-muted">
+          Oturumunuz ve işletme erişiminiz sunucuda doğrulandı. Sol menüden veya mobilde alt
+          gezinme çubuğundan çalışma alanları arasında geçiş yapabilirsiniz.
+        </p>
+      </header>
+
+      <Suspense fallback={<PanelCardsSkeleton />}>
+        <PanelSummaryMetrics session={session} />
+      </Suspense>
     </div>
   );
 }

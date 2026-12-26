@@ -39,11 +39,20 @@ export async function GET(request: NextRequest, context: RouteContext) {
   }
 
   const searchParams = request.nextUrl.searchParams;
-  const query = qrImageQuerySchema.parse({
+  const parsedQuery = qrImageQuerySchema.safeParse({
     format: searchParams.get("format") ?? undefined,
     size: searchParams.get("size") ?? undefined,
     download: searchParams.get("download") ?? undefined,
   });
+
+  if (!parsedQuery.success) {
+    return NextResponse.json(
+      { error: "Geçersiz QR görsel parametreleri." },
+      { status: 400, headers: { "Cache-Control": "no-store" } }
+    );
+  }
+
+  const query = parsedQuery.data;
 
   const tenantDb = createTenantDb(session.user.organizationId);
   const machine = await tenantDb.machine.findUnique({

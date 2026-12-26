@@ -3,9 +3,11 @@ import { prismaAdapter } from "better-auth/adapters/prisma";
 import { nextCookies } from "better-auth/next-js";
 import { db } from "@/server/db";
 import { sendPasswordResetEmail } from "@/server/email";
+import { logger } from "@/server/logger";
 
 const isProduction = process.env.NODE_ENV === "production";
 const appUrl = process.env.APP_URL ?? "http://localhost:3000";
+const useSecureCookies = isProduction && appUrl.startsWith("https://");
 
 function getAuthSecret(): string {
   const secret = process.env.AUTH_SECRET ?? process.env.BETTER_AUTH_SECRET;
@@ -22,8 +24,11 @@ function getAuthSecret(): string {
 async function deliverPasswordResetLink(email: string, resetUrl: string): Promise<void> {
   const result = await sendPasswordResetEmail(email, resetUrl);
   if (!result.delivered) {
-    // Hassas sıfırlama token'ı hiçbir zaman loglanmaz.
-    console.warn(`Parola sıfırlama e-postası gönderilemedi: ${result.error}`);
+    // Hassas sıfırlama token'ı ve e-posta adresi hiçbir zaman loglanmaz.
+    logger.warn("auth.password_reset_email_failed", {
+      provider: result.provider,
+      reason: result.error,
+    });
   }
 }
 
@@ -97,11 +102,11 @@ export const auth = betterAuth({
     },
   },
   advanced: {
-    useSecureCookies: isProduction,
+    useSecureCookies,
     defaultCookieAttributes: {
       httpOnly: true,
       sameSite: "lax",
-      secure: isProduction,
+      secure: useSecureCookies,
       path: "/",
     },
   },

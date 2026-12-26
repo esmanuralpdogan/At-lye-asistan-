@@ -185,13 +185,22 @@ export async function GET(request: NextRequest, context: RouteContext) {
   }
 
   const sp = request.nextUrl.searchParams;
-  const filter = machineHistoryFilterSchema.parse({
+  const parsedFilter = machineHistoryFilterSchema.safeParse({
     q: sp.get("q") ?? undefined,
     tur: sp.get("tur") ?? undefined,
     kategori: sp.get("kategori") ?? undefined,
     donem: sp.get("donem") ?? undefined,
     tekrar: sp.get("tekrar") ?? undefined,
   });
+
+  if (!parsedFilter.success) {
+    return NextResponse.json(
+      { error: "Geçersiz dışa aktarım filtre parametreleri." },
+      { status: 400, headers: NO_STORE_HEADERS }
+    );
+  }
+
+  const filter = parsedFilter.data;
 
   const machine = await tenantDb.machine.findUnique({
     where: { id: parsedId.data },

@@ -1,7 +1,14 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+
+export const metadata: Metadata = {
+  title: "Arıza Kaydı Bulunamadı",
+  description: "Aradığınız arıza bildirimi bulunamadı veya erişim kapsamınız dışında.",
+  robots: { index: false, follow: false },
+};
 
 export default function FaultNotFound() {
   return (

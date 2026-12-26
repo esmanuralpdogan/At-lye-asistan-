@@ -23,9 +23,16 @@ export async function GET(request: NextRequest) {
   }
 
   const sp = request.nextUrl.searchParams;
-  const query = notificationListQuerySchema.parse({
+  const parsedQuery = notificationListQuerySchema.safeParse({
     limit: sp.get("limit") ?? "10",
   });
+  if (!parsedQuery.success) {
+    return NextResponse.json(
+      { error: "Geçersiz bildirim listesi parametreleri." },
+      { status: 400, headers: NO_STORE_HEADERS }
+    );
+  }
+  const query = parsedQuery.data;
 
   const tenantDb = createTenantDb(session.user.organizationId);
   const bellData = await getNotificationBellData(tenantDb, session.user.id, query.limit);
@@ -49,7 +56,13 @@ export async function PATCH(request: NextRequest) {
   if (!rateCheck.allowed) {
     return NextResponse.json(
       { error: "Çok fazla bildirim güncelleme isteği yapıldı." },
-      { status: 429, headers: NO_STORE_HEADERS }
+      {
+        status: 429,
+        headers: {
+          ...NO_STORE_HEADERS,
+          "Retry-After": String(rateCheck.retryAfterSeconds),
+        },
+      }
     );
   }
 

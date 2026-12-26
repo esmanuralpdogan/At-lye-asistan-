@@ -9,6 +9,7 @@ import {
   MaintenanceType,
   UserRole,
 } from "@/generated/prisma/enums";
+import { computeEstimatedDowntimeCost } from "@/lib/cost-calculation";
 import { AI_FEEDBACK_RATING_LABELS, FAULT_STATUS_LABELS } from "@/lib/domain-labels";
 import {
   ACTIVE_FAULT_STATUSES,
@@ -30,6 +31,7 @@ import {
 } from "@/server/ai-analysis";
 import { AuthorizationError } from "@/server/authorization";
 import { invalidateAdminDashboardCache } from "@/server/dashboard-cache";
+import { logger } from "@/server/logger";
 import { syncRecurringFaultFlagsForMachineCategory } from "@/server/machine-history";
 import { checkRateLimit } from "@/server/rate-limit";
 import { assertRoleWithTenantDb, type TenantDb } from "@/server/tenant-db";
@@ -96,38 +98,6 @@ function revalidateFaultWorkflowPaths(params: {
     revalidatePath(`/m/${params.machineQrToken}`);
   }
   invalidateAdminDashboardCache(params.organizationId, "action");
-}
-
-function computeEstimatedDowntimeCost(params: {
-  machineStopped: boolean;
-  downtimeMinutes: number;
-  machineHourlyCost: unknown;
-  orgHourlyCost: unknown;
-}): number | null {
-  if (!params.machineStopped || params.downtimeMinutes <= 0) {
-    return null;
-  }
-
-  const machineRate =
-    params.machineHourlyCost !== null && params.machineHourlyCost !== undefined
-      ? Number(params.machineHourlyCost)
-      : null;
-  const orgRate =
-    params.orgHourlyCost !== null && params.orgHourlyCost !== undefined
-      ? Number(params.orgHourlyCost)
-      : null;
-  const hourlyRate =
-    machineRate !== null && Number.isFinite(machineRate) && machineRate > 0
-      ? machineRate
-      : orgRate !== null && Number.isFinite(orgRate) && orgRate > 0
-        ? orgRate
-        : null;
-
-  if (hourlyRate === null) {
-    return null;
-  }
-
-  return Number(((params.downtimeMinutes / 60) * hourlyRate).toFixed(2));
 }
 
 async function syncMachineStatusAfterFaultTransition(params: {
@@ -326,10 +296,7 @@ export async function assignFaultTechnicianAction(rawInput: {
         : `Arıza ${targetUser.fullName} üzerine atandı.`,
     };
   } catch (error) {
-    console.error(
-      "Arıza atama sırasında beklenmeyen hata:",
-      error instanceof Error ? error.name : "UnknownError"
-    );
+    logger.error("faults.assign_failed", { error });
     return {
       status: "error",
       message: "Teknisyen ataması kaydedilirken bir hata oluştu. Lütfen tekrar deneyin.",
@@ -545,10 +512,7 @@ export async function updateFaultStatusAction(rawInput: {
         : `Arıza durumu "${FAULT_STATUS_LABELS[targetStatus]}" olarak güncellendi.`,
     };
   } catch (error) {
-    console.error(
-      "Arıza durum güncelleme sırasında beklenmeyen hata:",
-      error instanceof Error ? error.name : "UnknownError"
-    );
+    logger.error("faults.status_update_failed", { error });
     return {
       status: "error",
       message: "Arıza durumu güncellenirken bir hata oluştu. Lütfen tekrar deneyin.",
@@ -796,10 +760,7 @@ export async function saveFaultResolutionAction(
       message: "Müdahale kaydı başarıyla eklendi.",
     };
   } catch (error) {
-    console.error(
-      "Çözüm kaydı ekleme sırasında beklenmeyen hata:",
-      error instanceof Error ? error.name : "UnknownError"
-    );
+    logger.error("faults.resolution_failed", { error });
     return {
       status: "error",
       message: "Çözüm kaydı kaydedilirken bir hata oluştu. Girdiğiniz bilgiler korundu, lütfen tekrar deneyin.",
@@ -954,10 +915,7 @@ export async function submitAiAnalysisFeedbackAction(rawInput: {
       analysis: serializeAiAnalysis(updated),
     };
   } catch (error) {
-    console.error(
-      "Yapay zekâ geri bildirim kaydı sırasında beklenmeyen hata:",
-      error instanceof Error ? error.name : "UnknownError"
-    );
+    logger.error("faults.ai_feedback_failed", { error });
     return {
       status: "error",
       message: "Geri bildirim kaydedilirken bir hata oluştu. Lütfen tekrar deneyin.",

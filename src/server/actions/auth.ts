@@ -15,6 +15,7 @@ import {
 } from "@/lib/validation/auth";
 import { auth } from "@/server/auth";
 import { db } from "@/server/db";
+import { logger } from "@/server/logger";
 import { checkRateLimit, getClientIpFromHeaders, resetRateLimitKey } from "@/server/rate-limit";
 
 export type AuthActionState = {
@@ -147,10 +148,7 @@ export async function registerAction(
       headers: requestHeaders,
     });
   } catch (error) {
-    console.error(
-      "Kayıt işlemi sırasında beklenmeyen hata:",
-      error instanceof Error ? error.name : "UnknownError"
-    );
+    logger.error("auth.register_failed", { error });
     return {
       status: "error",
       message: "Kayıt işlemi tamamlanamadı. Lütfen bilgilerinizi kontrol edip tekrar deneyin.",
@@ -267,9 +265,16 @@ export async function loginAction(
 }
 
 export async function logoutAction(): Promise<void> {
+  const requestHeaders = await headers();
+  const clientIp = getClientIpFromHeaders(requestHeaders);
+  checkRateLimit(`logout:${clientIp}`, {
+    max: 60,
+    windowMs: 15 * 60 * 1000,
+  });
+
   try {
     await auth.api.signOut({
-      headers: await headers(),
+      headers: requestHeaders,
     });
   } catch {
     // Oturum zaten geçersiz olsa dahi kullanıcı giriş ekranına yönlendirilir.

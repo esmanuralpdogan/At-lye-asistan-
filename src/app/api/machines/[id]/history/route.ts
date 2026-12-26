@@ -38,7 +38,7 @@ export async function GET(request: NextRequest, context: RouteContext) {
   }
 
   const sp = request.nextUrl.searchParams;
-  const query = machineHistoryPageQuerySchema.parse({
+  const parsedQuery = machineHistoryPageQuerySchema.safeParse({
     q: sp.get("q") ?? undefined,
     tur: sp.get("tur") ?? undefined,
     kategori: sp.get("kategori") ?? undefined,
@@ -48,6 +48,15 @@ export async function GET(request: NextRequest, context: RouteContext) {
     logOffset: sp.get("logOffset") ?? undefined,
     limit: sp.get("limit") ?? undefined,
   });
+
+  if (!parsedQuery.success) {
+    return NextResponse.json(
+      { error: "Geçersiz geçmiş filtre parametreleri." },
+      { status: 400, headers: NO_STORE_HEADERS }
+    );
+  }
+
+  const query = parsedQuery.data;
 
   const tenantDb = createTenantDb(session.user.organizationId);
   const machine = await tenantDb.machine.findUnique({

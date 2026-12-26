@@ -36,6 +36,7 @@ import {
   type AiAnalysisOutput,
 } from "@/lib/validation/ai-analysis";
 import { MAX_FAULT_PHOTOS } from "@/lib/validation/faults";
+import { logger } from "@/server/logger";
 import { getMachineReliabilityMetrics } from "@/server/machine-history";
 import { readPrivateUpload } from "@/server/storage";
 import { createTenantDb, type TenantDb } from "@/server/tenant-db";
@@ -693,7 +694,9 @@ async function callClaudeForFaultAnalysis(params: {
     }
   }
 
-  console.error("Yapay zekâ çıktısı Zod doğrulamasından geçemedi:", lastValidationSummary);
+  logger.error("ai_analysis.invalid_output_schema", {
+    validationSummary: lastValidationSummary,
+  });
   throw new AiServiceError(
     "INVALID_OUTPUT",
     "Yapay zekâ yanıtı doğrulanamadı. Arıza kaydınız güvende; lütfen tekrar analiz etmeyi deneyin."
@@ -1041,11 +1044,10 @@ export async function runFaultAiAnalysis(params: {
       });
 
       if (mapped.code !== "RATE_LIMITED" && mapped.code !== "NOT_CONFIGURED") {
-        console.error(
-          "Yapay zekâ arıza analizi tamamlanamadı:",
-          mapped.code,
-          error instanceof Error ? error.name : "UnknownError"
-        );
+        logger.error("ai_analysis.execution_failed", {
+          errorCode: mapped.code,
+          error,
+        });
       }
     } finally {
       inFlightPromises.delete(key);

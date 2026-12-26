@@ -13,6 +13,8 @@ const eslintConfig = defineConfig([
     "build/**",
     "next-env.d.ts",
     "src/generated/prisma/**",
+    "playwright-report/**",
+    "test-results/**",
   ]),
 ]);
 

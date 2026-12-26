@@ -1,18 +1,39 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { LogIn } from "lucide-react";
 import { UserRole } from "@/generated/prisma/enums";
 import { DesignSystemShowcase } from "@/components/design-system/design-system-showcase";
 import { AppShell } from "@/components/layout/app-shell";
 import { Button } from "@/components/ui/button";
 
-export const metadata: Metadata = {
-  title: "Tasarım Sistemi",
-  description:
-    "Atölye Asistanı ortak bileşenleri, aciliyet ve durum rozetleri, açık/koyu tema ve duyarlı yerleşim önizlemesi.",
-};
+export function generateMetadata(): Metadata {
+  if (process.env.NODE_ENV === "production") {
+    return {
+      title: "Sayfa Bulunamadı",
+      description: "Aradığınız sayfa Atölye Asistanı platformunda bulunamadı.",
+      robots: {
+        index: false,
+        follow: false,
+      },
+    };
+  }
+
+  return {
+    title: "Tasarım Sistemi",
+    description:
+      "Atölye Asistanı ortak bileşenleri, aciliyet ve durum rozetleri, açık/koyu tema ve duyarlı yerleşim önizlemesi.",
+    robots: {
+      index: false,
+      follow: false,
+    },
+  };
+}
 
 export default function DesignSystemPage() {
+  if (process.env.NODE_ENV === "production") {
+    notFound();
+  }
   return (
     <AppShell
       organizationName="Örnek Metal İşleme Atölyesi"

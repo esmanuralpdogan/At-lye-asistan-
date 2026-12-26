@@ -8,6 +8,7 @@ import type { AuthActionState } from "@/server/actions/auth";
 import { auth } from "@/server/auth";
 import { db } from "@/server/db";
 import { hashInvitationToken } from "@/server/invitation-tokens";
+import { logger } from "@/server/logger";
 import { checkRateLimit, getClientIpFromHeaders } from "@/server/rate-limit";
 
 const RATE_LIMIT_ERROR =
@@ -186,10 +187,7 @@ export async function acceptInvitationAction(
       headers: requestHeaders,
     });
   } catch (error) {
-    console.error(
-      "Davet kabul işlemi sırasında beklenmeyen hata:",
-      error instanceof Error ? error.name : "UnknownError"
-    );
+    logger.error("invitations.accept_failed", { error });
     return {
       status: "error",
       message: "Hesabınız oluşturulurken bir hata oluştu. Lütfen tekrar deneyin.",

@@ -18,6 +18,7 @@ import {
   generateInvitationToken,
   getInvitationExpiryDate,
 } from "@/server/invitation-tokens";
+import { logger } from "@/server/logger";
 import { checkRateLimit } from "@/server/rate-limit";
 import { assertRoleWithTenantDb } from "@/server/tenant-db";
 
@@ -186,10 +187,7 @@ export async function createInvitationAction(
       inviteRole: role,
     };
   } catch (error) {
-    console.error(
-      "Davet oluşturma sırasında beklenmeyen hata:",
-      error instanceof Error ? error.name : "UnknownError"
-    );
+    logger.error("users.invitation_create_failed", { error });
     return {
       status: "error",
       message: "Davet bağlantısı oluşturulurken bir hata oluştu. Lütfen tekrar deneyin.",
@@ -199,14 +197,29 @@ export async function createInvitationAction(
 }
 
 export async function revokeInvitationAction(invitationId: string): Promise<UserMutationResult> {
+  let session;
   let tenantDb;
   try {
-    ({ tenantDb } = await assertRoleWithTenantDb(UserRole.ADMIN));
+    ({ session, tenantDb } = await assertRoleWithTenantDb(UserRole.ADMIN));
   } catch (error) {
     if (error instanceof AuthorizationError) {
       return { status: "error", message: error.message };
     }
     return { status: "error", message: "Yetki doğrulanamadı." };
+  }
+
+  const rateCheck = checkRateLimit(
+    `invite-revoke:${session.user.organizationId}:${session.user.id}`,
+    {
+      max: 30,
+      windowMs: 15 * 60 * 1000,
+    }
+  );
+  if (!rateCheck.allowed) {
+    return {
+      status: "error",
+      message: "Kısa sürede çok fazla davet iptal işlemi yapıldı. Lütfen biraz bekleyin.",
+    };
   }
 
   const parsed = revokeInvitationSchema.safeParse({ invitationId });
@@ -241,10 +254,7 @@ export async function revokeInvitationAction(invitationId: string): Promise<User
       message: "Davet bağlantısı iptal edildi.",
     };
   } catch (error) {
-    console.error(
-      "Davet iptali sırasında beklenmeyen hata:",
-      error instanceof Error ? error.name : "UnknownError"
-    );
+    logger.error("users.invitation_revoke_failed", { error });
     return {
       status: "error",
       message: "Davet iptal edilirken bir hata oluştu.",
@@ -265,6 +275,20 @@ export async function updateUserRoleAction(
       return { status: "error", message: error.message };
     }
     return { status: "error", message: "Yetki doğrulanamadı." };
+  }
+
+  const rateCheck = checkRateLimit(
+    `user-role-update:${session.user.organizationId}:${session.user.id}`,
+    {
+      max: 30,
+      windowMs: 15 * 60 * 1000,
+    }
+  );
+  if (!rateCheck.allowed) {
+    return {
+      status: "error",
+      message: "Kısa sürede çok fazla rol güncelleme işlemi yapıldı. Lütfen biraz bekleyin.",
+    };
   }
 
   const parsed = updateUserRoleSchema.safeParse({ userId, role });
@@ -337,10 +361,7 @@ export async function updateUserRoleAction(
       message: `${targetUser.fullName} kullanıcısının rolü ${USER_ROLE_LABELS[parsed.data.role]} olarak güncellendi.`,
     };
   } catch (error) {
-    console.error(
-      "Kullanıcı rol güncelleme sırasında beklenmeyen hata:",
-      error instanceof Error ? error.name : "UnknownError"
-    );
+    logger.error("users.role_update_failed", { error });
     return {
       status: "error",
       message: "Rol güncellenirken bir hata oluştu. Lütfen tekrar deneyin.",
@@ -361,6 +382,20 @@ export async function toggleUserActiveAction(
       return { status: "error", message: error.message };
     }
     return { status: "error", message: "Yetki doğrulanamadı." };
+  }
+
+  const rateCheck = checkRateLimit(
+    `user-active-toggle:${session.user.organizationId}:${session.user.id}`,
+    {
+      max: 30,
+      windowMs: 15 * 60 * 1000,
+    }
+  );
+  if (!rateCheck.allowed) {
+    return {
+      status: "error",
+      message: "Kısa sürede çok fazla kullanıcı durumu işlemi yapıldı. Lütfen biraz bekleyin.",
+    };
   }
 
   const parsed = toggleUserActiveSchema.safeParse({
@@ -445,10 +480,7 @@ export async function toggleUserActiveAction(
         : `${targetUser.fullName} hesabı pasifleştirildi ve aktif oturumları kapatıldı.`,
     };
   } catch (error) {
-    console.error(
-      "Kullanıcı durum güncelleme sırasında beklenmeyen hata:",
-      error instanceof Error ? error.name : "UnknownError"
-    );
+    logger.error("users.status_update_failed", { error });
     return {
       status: "error",
       message: "Kullanıcı durumu güncellenirken bir hata oluştu.",

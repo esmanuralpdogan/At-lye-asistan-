@@ -1,6 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { cronMaintenanceTriggerSchema } from "@/lib/validation/notifications";
+import { logger } from "@/server/logger";
 import { runDailyMaintenanceRemindersJob } from "@/server/maintenance-reminders";
 import { checkRateLimit, getClientIpFromHeaders } from "@/server/rate-limit";
 
@@ -110,7 +111,8 @@ export async function POST(request: NextRequest) {
       dryRun: parsedBody.data.dryRun,
     });
     return NextResponse.json(result, { status: 200, headers: NO_STORE_HEADERS });
-  } catch {
+  } catch (error) {
+    logger.error("cron.maintenance_reminders_failed", { error });
     return NextResponse.json(
       { error: "Periyodik bakım hatırlatma görevi çalıştırılırken bir hata oluştu." },
       { status: 500, headers: NO_STORE_HEADERS }

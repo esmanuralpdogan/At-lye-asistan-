@@ -1,8 +1,17 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Palette, Wrench } from "lucide-react";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardFooter, CardHeader } from "@/components/ui/card";
+
+export const metadata: Metadata = {
+  title: "Atölye Asistanı — Bakım ve Arıza Takip Platformu",
+  description:
+    "Küçük ve orta ölçekli atölyeler için QR kodlu hızlı arıza bildirimi, bakım geçmişi, duruş maliyeti ve yapay zekâ destekli ön analiz platformu.",
+};
+
+const showDesignSystemLink = process.env.NODE_ENV !== "production";
 
 export default function HomePage() {
   return (
@@ -26,9 +35,9 @@ export default function HomePage() {
               </div>
               <ThemeToggle variant="compact" />
             </div>
-            <CardTitle className="mt-3 text-2xl sm:text-3xl">
+            <h1 className="mt-3 font-heading text-2xl leading-snug font-semibold tracking-tight text-card-foreground sm:text-3xl">
               Yapay Zekâ Destekli Bakım ve Arıza Takip Platformu
-            </CardTitle>
+            </h1>
             <CardDescription className="text-base leading-7">
               Küçük ve orta ölçekli atölyeler için hızlı arıza bildirimi, bakım geçmişi ve duruş
               takibi. Devam etmek için giriş yapın veya işletmeniz için yeni bir hesap oluşturun.
@@ -44,17 +53,19 @@ export default function HomePage() {
             </Button>
           </CardContent>
 
-          <CardFooter className="justify-between">
-            <span className="text-xs text-muted-foreground">
-              Açık/koyu tema ve bileşen kütüphanesi
-            </span>
-            <Button asChild variant="ghost" size="sm">
-              <Link href="/tasarim-sistemi">
-                <Palette aria-hidden="true" className="size-4" />
-                <span>Tasarım Sistemi</span>
-              </Link>
-            </Button>
-          </CardFooter>
+          {showDesignSystemLink ? (
+            <CardFooter className="justify-between">
+              <span className="text-xs text-muted-foreground">
+                Açık/koyu tema ve bileşen kütüphanesi
+              </span>
+              <Button asChild variant="ghost" size="sm">
+                <Link href="/tasarim-sistemi">
+                  <Palette aria-hidden="true" className="size-4" />
+                  <span>Tasarım Sistemi</span>
+                </Link>
+              </Button>
+            </CardFooter>
+          ) : null}
         </Card>
       </main>
     </div>

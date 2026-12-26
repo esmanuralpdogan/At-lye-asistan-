@@ -9,6 +9,7 @@ import {
 } from "@/lib/validation/machines";
 import { AuthorizationError } from "@/server/authorization";
 import { invalidateAdminDashboardCache } from "@/server/dashboard-cache";
+import { logger } from "@/server/logger";
 import { generateMachineQrToken } from "@/server/qr-tokens";
 import { checkRateLimit } from "@/server/rate-limit";
 import { assertRoleWithTenantDb } from "@/server/tenant-db";
@@ -177,10 +178,7 @@ export async function createMachineAction(
       };
     }
 
-    console.error(
-      "Makine ekleme sırasında beklenmeyen hata:",
-      error instanceof Error ? error.name : "UnknownError"
-    );
+    logger.error("machines.create_failed", { error });
     return {
       status: "error",
       message: "Makine kaydedilirken bir hata oluştu. Girdiğiniz bilgiler korundu, lütfen tekrar deneyin.",
@@ -294,7 +292,6 @@ export async function updateMachineAction(
         brand: data.brand,
         model: data.model,
         location: data.location,
-        qrToken: generateMachineQrToken(),
         installedAt: data.installedAt,
         criticality: data.criticality,
         status: data.status,
@@ -326,10 +323,7 @@ export async function updateMachineAction(
       };
     }
 
-    console.error(
-      "Makine güncelleme sırasında beklenmeyen hata:",
-      error instanceof Error ? error.name : "UnknownError"
-    );
+    logger.error("machines.update_failed", { error });
     return {
       status: "error",
       message: "Makine güncellenirken bir hata oluştu. Değişiklikleriniz korundu, lütfen tekrar deneyin.",
@@ -401,10 +395,7 @@ export async function archiveMachineAction(rawMachineId: string): Promise<Machin
       message: `${target.name} (${target.code}) arşivlendi. İsterseniz arşivden geri alabilirsiniz.`,
     };
   } catch (error) {
-    console.error(
-      "Makine arşivleme sırasında beklenmeyen hata:",
-      error instanceof Error ? error.name : "UnknownError"
-    );
+    logger.error("machines.archive_failed", { error });
     return {
       status: "error",
       message: "Makine arşivlenirken bir hata oluştu. Lütfen tekrar deneyin.",
@@ -475,10 +466,7 @@ export async function restoreMachineAction(rawMachineId: string): Promise<Machin
       message: `${target.name} (${target.code}) arşivden geri alındı.`,
     };
   } catch (error) {
-    console.error(
-      "Makine arşivden geri alma sırasında beklenmeyen hata:",
-      error instanceof Error ? error.name : "UnknownError"
-    );
+    logger.error("machines.restore_failed", { error });
     return {
       status: "error",
       message: "Makine arşivden geri alınırken bir hata oluştu. Lütfen tekrar deneyin.",
@@ -545,10 +533,7 @@ export async function regenerateMachineQrTokenAction(
       message: `${target.name} (${target.code}) için yeni QR kodu üretildi. Eski etiket artık geçersizdir; yeni etiketi yazdırıp yapıştırın.`,
     };
   } catch (error) {
-    console.error(
-      "QR token yenileme sırasında beklenmeyen hata:",
-      error instanceof Error ? error.name : "UnknownError"
-    );
+    logger.error("machines.qr_regenerate_failed", { error });
     return {
       status: "error",
       message: "QR kodu yenilenirken bir hata oluştu. Lütfen tekrar deneyin.",

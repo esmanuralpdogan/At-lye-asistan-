@@ -1,10 +1,44 @@
+import type { Metadata } from "next";
 import { Suspense, type ReactNode } from "react";
+
+export const metadata: Metadata = {
+  robots: {
+    index: false,
+    follow: false,
+  },
+};
+import { Bell } from "lucide-react";
 import { LogoutButton } from "@/components/auth/logout-button";
 import { AppShell } from "@/components/layout/app-shell";
 import { NotificationBell } from "@/components/notifications/notification-bell";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getNotificationBellData } from "@/server/notifications";
-import { requireTenantSession } from "@/server/tenant-db";
+import { createTenantDb, requireTenantSession } from "@/server/tenant-db";
+
+function NotificationBellSkeleton() {
+  return (
+    <span
+      aria-hidden="true"
+      className="inline-flex size-11 items-center justify-center rounded-lg border border-border bg-surface text-foreground-muted"
+    >
+      <Bell className="size-4 opacity-50" />
+    </span>
+  );
+}
+
+async function AsyncNotificationBell({
+  organizationId,
+  userId,
+  popoverSide,
+}: {
+  organizationId: string;
+  userId: string;
+  popoverSide: "bottom" | "right";
+}) {
+  const tenantDb = createTenantDb(organizationId);
+  const bellData = await getNotificationBellData(tenantDb, userId, 10);
+  return <NotificationBell initialData={bellData} popoverSide={popoverSide} />;
+}
 
 function PanelShellSkeleton() {
   return (
@@ -34,8 +68,7 @@ function PanelShellSkeleton() {
 }
 
 async function AuthenticatedPanelShell({ children }: { children: ReactNode }) {
-  const { session, tenantDb } = await requireTenantSession("/panel");
-  const bellData = await getNotificationBellData(tenantDb, session.user.id, 10);
+  const { session } = await requireTenantSession("/panel");
 
   return (
     <AppShell
@@ -46,9 +79,23 @@ async function AuthenticatedPanelShell({ children }: { children: ReactNode }) {
         email: session.user.email,
         role: session.user.role,
       }}
-      notificationSlot={<NotificationBell initialData={bellData} popoverSide="bottom" />}
+      notificationSlot={
+        <Suspense fallback={<NotificationBellSkeleton />}>
+          <AsyncNotificationBell
+            organizationId={session.user.organizationId}
+            userId={session.user.id}
+            popoverSide="bottom"
+          />
+        </Suspense>
+      }
       desktopNotificationSlot={
-        <NotificationBell initialData={bellData} popoverSide="right" />
+        <Suspense fallback={<NotificationBellSkeleton />}>
+          <AsyncNotificationBell
+            organizationId={session.user.organizationId}
+            userId={session.user.id}
+            popoverSide="right"
+          />
+        </Suspense>
       }
       headerAction={<LogoutButton compact />}
       sidebarFooterAction={<LogoutButton />}

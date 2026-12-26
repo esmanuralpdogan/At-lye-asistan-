@@ -593,7 +593,7 @@ export function FaultVoiceInput({
         >
           <p className="inline-flex items-center gap-2 text-xs font-medium leading-5 text-foreground sm:text-sm">
             <CheckCircle2 aria-hidden="true" className="size-4 shrink-0 text-status-success" />
-            <span>Konuşmanız açıklamaya eklendi. Aşağıdaki metni istediğiniz gibi düzeltebilirsiniz.</span>
+            <span>Konuşmanız açıklamaya eklendi. Yukarıdaki metni istediğiniz gibi düzeltebilirsiniz.</span>
           </p>
           <Button
             type="button"
@@ -624,7 +624,7 @@ export function FaultVoiceInput({
           <Volume2 aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-primary" />
           <span>
             <strong className="font-semibold text-foreground">Gürültülü ortam ipucu:</strong>{" "}
-            Telefonu ağzınıza yaklaştırın, kısa ve net cümlelerle konuşun. Yazılan metni aşağıda
+            Telefonu ağzınıza yaklaştırın, kısa ve net cümlelerle konuşun. Yazılan metni yukarıda
             düzeltebilirsiniz.
           </span>
         </p>

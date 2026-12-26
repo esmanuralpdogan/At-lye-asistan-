@@ -1,7 +1,17 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { ShieldX } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+
+export const metadata: Metadata = {
+  title: "Yetkisiz Erişim",
+  description: "Bu sayfaya erişim yetkiniz bulunmuyor.",
+  robots: {
+    index: false,
+    follow: false,
+  },
+};
 
 export default function ForbiddenPage() {
   return (

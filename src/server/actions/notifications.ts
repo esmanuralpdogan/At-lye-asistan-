@@ -39,6 +39,17 @@ export async function markNotificationReadAction(
     return { status: "error", message: "Oturum doğrulanamadı." };
   }
 
+  const rateCheck = checkRateLimit(
+    `notif-read-one:${session.user.organizationId}:${session.user.id}`,
+    { max: 120, windowMs: 15 * 60 * 1000 }
+  );
+  if (!rateCheck.allowed) {
+    return {
+      status: "error",
+      message: "Kısa sürede çok fazla bildirim işlemi yapıldı. Lütfen biraz bekleyin.",
+    };
+  }
+
   const parsedId = notificationIdSchema.safeParse(notificationId);
   if (!parsedId.success) {
     return { status: "error", message: "Geçersiz bildirim kimliği." };

@@ -18,9 +18,17 @@ type InvitePageProps = {
   params: Promise<{ token: string }>;
 };
 
+function safeDecodeToken(raw: string): string {
+  try {
+    return decodeURIComponent(raw).trim();
+  } catch {
+    return "";
+  }
+}
+
 async function InvitationContent({ params }: InvitePageProps) {
   const { token } = await params;
-  const cleanToken = decodeURIComponent(token).trim();
+  const cleanToken = safeDecodeToken(token);
 
   if (cleanToken.length < 20 || cleanToken.length > 256) {
     return (

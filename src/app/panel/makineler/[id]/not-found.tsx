@@ -1,7 +1,14 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, Cog } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+
+export const metadata: Metadata = {
+  title: "Makine Bulunamadı",
+  description: "Aradığınız makine kaydı bulunamadı veya erişim kapsamınız dışında.",
+  robots: { index: false, follow: false },
+};
 
 export default function MachineNotFoundPage() {
   return (

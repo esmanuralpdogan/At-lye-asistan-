@@ -1,6 +1,6 @@
 import * as z from "zod";
 import { UserRole } from "@/generated/prisma/enums";
-import { passwordRules } from "@/lib/validation/auth";
+import { normalizedEmailSchema, passwordRules } from "@/lib/validation/auth";
 
 export const userRoleSchema = z.enum(
   [UserRole.OPERATOR, UserRole.TECHNICIAN, UserRole.ADMIN],
@@ -10,11 +10,7 @@ export const userRoleSchema = z.enum(
 );
 
 export const createInvitationSchema = z.object({
-  email: z
-    .email({ error: "Geçerli bir e-posta adresi girin." })
-    .trim()
-    .toLowerCase()
-    .max(254, { error: "E-posta adresi çok uzun." }),
+  email: normalizedEmailSchema,
   role: userRoleSchema,
 });
 

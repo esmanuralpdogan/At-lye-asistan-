@@ -16,6 +16,7 @@ import {
   validateAndProcessFaultImage,
   type ProcessedFaultImage,
 } from "@/server/image-processing";
+import { logger } from "@/server/logger";
 import { syncRecurringFaultFlagsForMachineCategory } from "@/server/machine-history";
 import { checkRateLimit } from "@/server/rate-limit";
 import { getServerSession } from "@/server/session";
@@ -328,10 +329,7 @@ export async function POST(request: NextRequest) {
       writtenStorageKeys.map((key) => deletePrivateUpload(key, organizationId))
     );
 
-    console.error(
-      "Arıza bildirimi kaydı sırasında beklenmeyen hata:",
-      error instanceof Error ? error.name : "UnknownError"
-    );
+    logger.error("faults.create_failed", { error });
 
     return NextResponse.json(
       {

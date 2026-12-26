@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { faultMediaIdSchema } from "@/lib/validation/faults";
+import { logger } from "@/server/logger";
 import { getServerSession } from "@/server/session";
 import { readPrivateUpload, StorageSecurityError } from "@/server/storage";
 import { createTenantDb } from "@/server/tenant-db";
@@ -68,10 +69,7 @@ export async function GET(request: NextRequest, context: RouteContext) {
         { status: 404, headers: { "Cache-Control": "no-store" } }
       );
     }
-    console.error(
-      "Arıza medyası okuma hatası:",
-      error instanceof Error ? error.name : "UnknownError"
-    );
+    logger.error("fault_media.read_failed", { error });
     return NextResponse.json(
       { error: "Dosya okunamadı." },
       { status: 500, headers: { "Cache-Control": "no-store" } }

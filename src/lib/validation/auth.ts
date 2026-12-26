@@ -1,5 +1,15 @@
 import * as z from "zod";
 
+export const normalizedEmailSchema = z
+  .string({ error: "Geçerli bir e-posta adresi girin." })
+  .trim()
+  .toLowerCase()
+  .pipe(
+    z
+      .email({ error: "Geçerli bir e-posta adresi girin." })
+      .max(254, { error: "E-posta adresi çok uzun." })
+  );
+
 export const passwordRules = z
   .string({ error: "Parola gereklidir." })
   .min(8, { error: "Parola en az 8 karakter olmalıdır." })
@@ -25,11 +35,7 @@ export const registerSchema = z
       .trim()
       .min(2, { error: "Ad soyad en az 2 karakter olmalıdır." })
       .max(100, { error: "Ad soyad en fazla 100 karakter olabilir." }),
-    email: z
-      .email({ error: "Geçerli bir e-posta adresi girin." })
-      .trim()
-      .toLowerCase()
-      .max(254, { error: "E-posta adresi çok uzun." }),
+    email: normalizedEmailSchema,
     password: passwordRules,
     confirmPassword: z.string({ error: "Parola tekrarı gereklidir." }),
   })
@@ -39,11 +45,7 @@ export const registerSchema = z
   });
 
 export const loginSchema = z.object({
-  email: z
-    .email({ error: "Geçerli bir e-posta adresi girin." })
-    .trim()
-    .toLowerCase()
-    .max(254, { error: "E-posta adresi çok uzun." }),
+  email: normalizedEmailSchema,
   password: z
     .string({ error: "Parola gereklidir." })
     .min(1, { error: "Parolanızı girin." })
@@ -51,11 +53,7 @@ export const loginSchema = z.object({
 });
 
 export const forgotPasswordSchema = z.object({
-  email: z
-    .email({ error: "Geçerli bir e-posta adresi girin." })
-    .trim()
-    .toLowerCase()
-    .max(254, { error: "E-posta adresi çok uzun." }),
+  email: normalizedEmailSchema,
 });
 
 export const resetPasswordSchema = z

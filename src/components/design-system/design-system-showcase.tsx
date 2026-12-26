@@ -92,7 +92,9 @@ export function DesignSystemShowcase() {
       <section aria-labelledby="section-tokens" className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle id="section-tokens">Renk Token&apos;ları</CardTitle>
+            <CardTitle>
+              <h2 id="section-tokens">Renk Token&apos;ları</h2>
+            </CardTitle>
             <CardDescription>
               Tüm renkler CSS değişkenlerinden gelir; açık ve koyu temada otomatik uyarlanır.
             </CardDescription>
@@ -262,7 +264,9 @@ export function DesignSystemShowcase() {
       <section aria-labelledby="section-badges">
         <Card>
           <CardHeader>
-            <CardTitle id="section-badges">Aciliyet, Durum ve Rol Rozetleri</CardTitle>
+            <CardTitle>
+              <h2 id="section-badges">Aciliyet, Durum ve Rol Rozetleri</h2>
+            </CardTitle>
             <CardDescription>
               Renk tek başına anlam taşımaz; her rozet renk token&apos;ı, ikon ve Türkçe etiketle
               birlikte sunulur.

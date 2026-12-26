@@ -16,12 +16,47 @@ const geistMono = Geist_Mono({
   display: "swap",
 });
 
+function resolveMetadataBase(): URL {
+  const raw = process.env.APP_URL?.trim();
+  if (raw) {
+    try {
+      return new URL(raw);
+    } catch {
+      // Geçersiz değerde güvenli varsayılan kullanılır
+    }
+  }
+  return new URL("http://localhost:3000");
+}
+
 export const metadata: Metadata = {
+  metadataBase: resolveMetadataBase(),
+  applicationName: "Atölye Asistanı",
   title: {
     default: "Atölye Asistanı",
     template: "%s | Atölye Asistanı",
   },
-  description: "KOBİ'ler için yapay zekâ destekli bakım ve arıza takip platformu.",
+  description:
+    "KOBİ'ler için yapay zekâ destekli bakım, makine envanteri, QR kod ve arıza takip platformu.",
+  keywords: [
+    "atölye bakım takibi",
+    "arıza bildirimi",
+    "makine envanteri",
+    "periyodik bakım",
+    "KOBİ bakım yönetimi",
+    "QR makine takibi",
+  ],
+  openGraph: {
+    type: "website",
+    locale: "tr_TR",
+    siteName: "Atölye Asistanı",
+    title: "Atölye Asistanı — Bakım ve Arıza Takip Platformu",
+    description:
+      "Küçük ve orta ölçekli atölyeler için QR kodlu hızlı arıza bildirimi, yapay zekâ ön analizi ve periyodik bakım takibi.",
+  },
+  robots: {
+    index: true,
+    follow: true,
+  },
 };
 
 export const viewport: Viewport = {

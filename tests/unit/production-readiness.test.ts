@@ -10,6 +10,11 @@ import {
   sanitizeUrlPath,
   serializeSafeError,
 } from "@/server/logger";
+import {
+  getActiveStorageDriver,
+  readFaultMediaBuffer,
+  StorageSecurityError,
+} from "@/server/storage";
 
 const VALID_DEV_ENV = {
   NODE_ENV: "development",
@@ -113,6 +118,61 @@ describe("Ortam değişkeni Zod doğrulaması (src/server/env.ts)", () => {
     expect(warnings.length).toBe(4);
     expect(warnings.some((w) => w.includes("HTTPS"))).toBe(true);
     expect(warnings.some((w) => w.includes("CRON_SECRET"))).toBe(true);
+  });
+
+  it("STORAGE_DRIVER değerini doğrular ve Vercel ortamında otomatik database seçer", () => {
+    const localDefault = validateEnv(VALID_DEV_ENV);
+    expect(localDefault.STORAGE_DRIVER).toBe("local");
+
+    const vercelAuto = validateEnv({
+      ...VALID_PROD_ENV,
+      VERCEL: "1",
+    });
+    expect(vercelAuto.STORAGE_DRIVER).toBe("database");
+
+    const explicitLocalOnVercel = validateEnv({
+      ...VALID_PROD_ENV,
+      VERCEL: "1",
+      STORAGE_DRIVER: "local",
+    });
+    expect(explicitLocalOnVercel.STORAGE_DRIVER).toBe("local");
+
+    expect(() =>
+      validateEnv({
+        ...VALID_PROD_ENV,
+        STORAGE_DRIVER: "s3-invalid",
+      })
+    ).toThrow(EnvValidationError);
+  });
+});
+
+describe("Sunucusuz ve yerel medya depolama sürücüsü (src/server/storage.ts)", () => {
+  it("VERCEL=1 ortamında otomatik database, yerel ortamda local sürücüsünü seçer", () => {
+    expect(getActiveStorageDriver({})).toBe("local");
+    expect(getActiveStorageDriver({ VERCEL: "1" })).toBe("database");
+    expect(getActiveStorageDriver({ STORAGE_DRIVER: "database" })).toBe("database");
+    expect(getActiveStorageDriver({ VERCEL: "1", STORAGE_DRIVER: "local" })).toBe("local");
+  });
+
+  it("readFaultMediaBuffer veritabanı baytlarını okur ve kiracı/anahtar doğrulamasını korur", async () => {
+    const sampleBytes = new Uint8Array([0x52, 0x49, 0x46, 0x46]);
+    const validKey = "org_12345678/12345678-1234-1234-1234-1234567890ab.webp";
+
+    const buf = await readFaultMediaBuffer({
+      binaryData: sampleBytes,
+      storageKey: validKey,
+      organizationId: "org_12345678",
+    });
+    expect(buf).not.toBeNull();
+    expect(Array.from(buf!)).toEqual([0x52, 0x49, 0x46, 0x46]);
+
+    await expect(
+      readFaultMediaBuffer({
+        binaryData: sampleBytes,
+        storageKey: validKey,
+        organizationId: "org_baska_firma",
+      })
+    ).rejects.toThrow(StorageSecurityError);
   });
 });
 

@@ -38,15 +38,23 @@ function extractProvidedSecret(request: NextRequest): string {
   return "";
 }
 
+export const maxDuration = 60;
+
 /**
- * Günlük periyodik bakım hatırlatma zamanlanmış görev (cron) uç noktası.
+ * Günlük periyodik bakım hatırlatma zamanlanmış görev (cron) işleyicisi.
  *
  * Güvenlik:
- * - Yalnızca POST kabul eder.
- * - `CRON_SECRET` ortam değişkeniyle (Bearer veya `x-cron-secret`) sabit zamanlı doğrulama yapar.
+ * - `CRON_SECRET` ortam değişkeniyle (`Authorization: Bearer ...` veya `x-cron-secret`)
+ *   sabit zamanlı (timing-safe) doğrulama yapar.
  * - `CRON_SECRET` tanımlı değilse kapalı (fail-closed) davranır ve 503 döndürür.
+ * - IP başına hız sınırı uygular.
+ * - `POST` (Ubuntu/VPS crontab ve isteğe bağlı JSON `{ dryRun }`) ile
+ *   `GET` (Vercel Cron Jobs standart çağrısı) yöntemlerinin ikisini de güvenle destekler.
  */
-export async function POST(request: NextRequest) {
+async function handleCronMaintenanceTrigger(
+  request: NextRequest,
+  options: { allowJsonBody: boolean }
+) {
   const expectedSecret = process.env.CRON_SECRET?.trim();
   if (!expectedSecret || expectedSecret.length < 16) {
     return NextResponse.json(
@@ -83,18 +91,25 @@ export async function POST(request: NextRequest) {
   }
 
   let bodyInput: unknown = {};
-  const contentType = request.headers.get("content-type") ?? "";
-  if (contentType.includes("application/json")) {
-    try {
-      const text = await request.text();
-      if (text.trim().length > 0) {
-        bodyInput = JSON.parse(text);
+  if (options.allowJsonBody) {
+    const contentType = request.headers.get("content-type") ?? "";
+    if (contentType.includes("application/json")) {
+      try {
+        const text = await request.text();
+        if (text.trim().length > 0) {
+          bodyInput = JSON.parse(text);
+        }
+      } catch {
+        return NextResponse.json(
+          { error: "Geçersiz JSON istek gövdesi." },
+          { status: 400, headers: NO_STORE_HEADERS }
+        );
       }
-    } catch {
-      return NextResponse.json(
-        { error: "Geçersiz JSON istek gövdesi." },
-        { status: 400, headers: NO_STORE_HEADERS }
-      );
+    }
+  } else {
+    const dryRunParam = request.nextUrl.searchParams.get("dryRun");
+    if (dryRunParam === "true" || dryRunParam === "1") {
+      bodyInput = { dryRun: true };
     }
   }
 
@@ -120,9 +135,10 @@ export async function POST(request: NextRequest) {
   }
 }
 
-export async function GET() {
-  return NextResponse.json(
-    { error: "Bu uç nokta yalnızca POST isteklerini kabul eder." },
-    { status: 405, headers: { ...NO_STORE_HEADERS, Allow: "POST" } }
-  );
+export async function POST(request: NextRequest) {
+  return handleCronMaintenanceTrigger(request, { allowJsonBody: true });
+}
+
+export async function GET(request: NextRequest) {
+  return handleCronMaintenanceTrigger(request, { allowJsonBody: false });
 }

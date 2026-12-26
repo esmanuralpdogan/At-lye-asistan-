@@ -90,6 +90,10 @@ const rawServerEnvSchema = z
     ),
     AUTH_SECRET: optionalTrimmedString,
     BETTER_AUTH_SECRET: optionalTrimmedString,
+    STORAGE_DRIVER: z.preprocess(
+      (value) => (typeof value === "string" ? emptyToUndefined(value.toLowerCase()) : value),
+      z.enum(["local", "database"]).optional()
+    ),
     UPLOAD_DIR: optionalTrimmedString,
     ANTHROPIC_API_KEY: optionalTrimmedString,
     CLAUDE_MODEL: z
@@ -213,11 +217,14 @@ const rawServerEnvSchema = z
     }
   });
 
+export type StorageDriver = "local" | "database";
+
 export type ServerEnv = {
   NODE_ENV: "development" | "test" | "production";
   APP_URL: string;
   DATABASE_URL: string;
   AUTH_SECRET: string;
+  STORAGE_DRIVER: StorageDriver;
   UPLOAD_DIR: string | undefined;
   ANTHROPIC_API_KEY: string | undefined;
   CLAUDE_MODEL: string;
@@ -273,12 +280,15 @@ export function validateEnv(
       : data.NODE_ENV === "test"
         ? "error"
         : "debug";
+  const defaultStorageDriver: StorageDriver =
+    rawEnv.VERCEL === "1" ? "database" : "local";
 
   return {
     NODE_ENV: data.NODE_ENV,
     APP_URL: appUrl,
     DATABASE_URL: data.DATABASE_URL!,
     AUTH_SECRET: authSecret,
+    STORAGE_DRIVER: data.STORAGE_DRIVER ?? defaultStorageDriver,
     UPLOAD_DIR: data.UPLOAD_DIR,
     ANTHROPIC_API_KEY: data.ANTHROPIC_API_KEY,
     CLAUDE_MODEL: data.CLAUDE_MODEL,

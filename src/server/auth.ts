@@ -6,8 +6,18 @@ import { sendPasswordResetEmail } from "@/server/email";
 import { logger } from "@/server/logger";
 
 const isProduction = process.env.NODE_ENV === "production";
-const appUrl = process.env.APP_URL ?? "http://localhost:3000";
+const appUrl = (process.env.APP_URL ?? "http://localhost:3000").replace(/\/+$/, "");
 const useSecureCookies = isProduction && appUrl.startsWith("https://");
+
+function getTrustedOrigins(): string[] {
+  const origins = new Set<string>();
+  try {
+    origins.add(new URL(appUrl).origin);
+  } catch {
+    origins.add("http://localhost:3000");
+  }
+  return Array.from(origins);
+}
 
 function getAuthSecret(): string {
   const secret = process.env.AUTH_SECRET ?? process.env.BETTER_AUTH_SECRET;
@@ -35,6 +45,7 @@ async function deliverPasswordResetLink(email: string, resetUrl: string): Promis
 export const auth = betterAuth({
   appName: "Atölye Asistanı",
   baseURL: appUrl,
+  trustedOrigins: getTrustedOrigins(),
   secret: getAuthSecret(),
   database: prismaAdapter(db, {
     provider: "postgresql",

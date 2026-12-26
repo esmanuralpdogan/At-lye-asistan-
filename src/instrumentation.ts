@@ -21,6 +21,7 @@ export async function register(): Promise<void> {
       nodeEnv: env.NODE_ENV,
       appProtocol: parsedUrl.protocol.replace(":", ""),
       appHost: parsedUrl.host,
+      storageDriver: env.STORAGE_DRIVER,
       aiEnabled: Boolean(env.ANTHROPIC_API_KEY),
       claudeModel: env.CLAUDE_MODEL,
       aiDailyLimitPerUser: env.AI_DAILY_LIMIT_PER_USER,

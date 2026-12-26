@@ -18,6 +18,8 @@ type RouteContext = {
 
 const NO_STORE_HEADERS = { "Cache-Control": "no-store" } as const;
 
+export const maxDuration = 60;
+
 /**
  * Arızanın yapay zekâ analiz durumunu ve varsa kaydedilmiş sonucunu döner.
  * - Oturum ve kiracı izolasyonu zorunludur (IDOR önlemi).

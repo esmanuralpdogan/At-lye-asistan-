@@ -19,7 +19,7 @@
 - [ ] Cron görevini ve yedekleme betiğini etkinleştir
 - [ ] Canlı test: telefonla QR, fotoğraf yükleme, yapay zekâ analizi, e-posta, panel
 - [ ] Canlı URL'yi README.md ve kapak sayfasına yaz
-- [ ] Alternatif (bütçe yoksa): Vercel + yönetilen PostgreSQL (SSL otomatik, alan adı bağlanabilir)
+- [ ] Alternatif (bütçe yoksa): Vercel + yönetilen PostgreSQL (SSL otomatik, alan adı bağlanabilir) — *Kod ve dağıtım şablonları hazır (`vercel.json`, `STORAGE_DRIVER=database`, `/api/health`, Vercel Cron `GET`, `scripts/smoke-test-live.mjs`, `deploy/*`, `docs/canli-dagitim.md`); canlı Vercel projesi, yönetilen PostgreSQL ve alan adı bağlanınca yukarıdaki canlı doğrulama maddeleri tamamlanacaktır.*
 
 ## Dört ilke kontrolü
 - [ ] **Güvenlik:** Sunucu sertleştirme (güvenlik duvarı, SSH anahtarı, otomatik güvenlik güncellemeleri) yapılır; SSL notu A seviyesinde hedeflenir.
@@ -31,6 +31,6 @@
 Alan adı HTTPS ile açılır, tüm işlevler canlıda çalışır.
 
 ## Faz sonu
-- [ ] `npm run lint` ve `npm run build` hatasız
-- [ ] Yerelde elle test yapıldı, uç durumlar denendi
+- [x] `npm run lint` ve `npm run build` hatasız
+- [x] Yerelde elle test yapıldı, uç durumlar denendi
 - [ ] GitHub'a gönderildi. Commit mesajı: `chore: canli dagitim`

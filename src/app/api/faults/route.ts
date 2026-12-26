@@ -23,9 +23,12 @@ import { getServerSession } from "@/server/session";
 import {
   deletePrivateUpload,
   generateFaultImageStorageKey,
+  getActiveStorageDriver,
   savePrivateUpload,
 } from "@/server/storage";
 import { createTenantDb } from "@/server/tenant-db";
+
+export const maxDuration = 60;
 
 function getFormString(formData: FormData, key: string): string {
   const value = formData.get(key);
@@ -194,12 +197,17 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  // İşlenen WebP dosyalarını özel dizine yaz (veritabanı hatası olursa geri silinir)
+  // İşlenen WebP dosyalarını etkin depolama sürücüsüne kaydet:
+  // - "local" (VPS/yerel): `public/` dışındaki özel dizine yazar (veritabanı hatasında geri silinir)
+  // - "database" (Vercel/sunucusuz): doğrudan PostgreSQL `fault_media.binary_data` sütununda saklar
+  const storageDriver = getActiveStorageDriver();
   const writtenStorageKeys: string[] = [];
   try {
-    for (const item of processedImages) {
-      await savePrivateUpload(item.storageKey, organizationId, item.image.buffer);
-      writtenStorageKeys.push(item.storageKey);
+    if (storageDriver === "local") {
+      for (const item of processedImages) {
+        await savePrivateUpload(item.storageKey, organizationId, item.image.buffer);
+        writtenStorageKeys.push(item.storageKey);
+      }
     }
 
     const createdFault = await tenantDb.fault.create({
@@ -233,6 +241,10 @@ export async function POST(request: NextRequest) {
                   sizeBytes: item.image.sizeBytes,
                   width: item.image.width,
                   height: item.image.height,
+                  binaryData:
+                    storageDriver === "database"
+                      ? Uint8Array.from(item.image.buffer)
+                      : undefined,
                 })),
               }
             : undefined,

@@ -12,12 +12,16 @@ function createPrismaClient(): PrismaClient {
     throw new Error("DATABASE_URL ortam değişkeni tanımlı değil.");
   }
 
-  const adapter = new PrismaPg({ connectionString });
+  const isServerless = process.env.VERCEL === "1";
+  const adapter = new PrismaPg({
+    connectionString,
+    max: isServerless ? 5 : 10,
+    idleTimeoutMillis: 20_000,
+    connectionTimeoutMillis: 10_000,
+  });
   return new PrismaClient({ adapter });
 }
 
 export const db = globalForPrisma.prisma ?? createPrismaClient();
 
-if (process.env.NODE_ENV !== "production") {
-  globalForPrisma.prisma = db;
-}
+globalForPrisma.prisma = db;

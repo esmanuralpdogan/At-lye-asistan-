@@ -38,7 +38,7 @@ import {
 import { MAX_FAULT_PHOTOS } from "@/lib/validation/faults";
 import { logger } from "@/server/logger";
 import { getMachineReliabilityMetrics } from "@/server/machine-history";
-import { readPrivateUpload } from "@/server/storage";
+import { readFaultMediaBuffer } from "@/server/storage";
 import { createTenantDb, type TenantDb } from "@/server/tenant-db";
 
 export const DEFAULT_CLAUDE_MODEL = "claude-sonnet-5-5";
@@ -776,6 +776,7 @@ export async function runFaultAiAnalysis(params: {
               storageKey: true,
               mimeType: true,
               sizeBytes: true,
+              binaryData: true,
             },
           },
         },
@@ -852,7 +853,11 @@ export async function runFaultAiAnalysis(params: {
         if (!mediaType) {
           continue;
         }
-        const buffer = await readPrivateUpload(item.storageKey, organizationId);
+        const buffer = await readFaultMediaBuffer({
+          binaryData: item.binaryData,
+          storageKey: item.storageKey,
+          organizationId,
+        });
         if (!buffer || buffer.length === 0) {
           continue;
         }

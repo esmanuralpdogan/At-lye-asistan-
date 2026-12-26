@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { faultMediaIdSchema } from "@/lib/validation/faults";
 import { logger } from "@/server/logger";
 import { getServerSession } from "@/server/session";
-import { readPrivateUpload, StorageSecurityError } from "@/server/storage";
+import { readFaultMediaBuffer, StorageSecurityError } from "@/server/storage";
 import { createTenantDb } from "@/server/tenant-db";
 
 type RouteContext = {
@@ -49,6 +49,7 @@ export async function GET(request: NextRequest, context: RouteContext) {
       id: true,
       storageKey: true,
       mimeType: true,
+      binaryData: true,
     },
   });
 
@@ -61,7 +62,11 @@ export async function GET(request: NextRequest, context: RouteContext) {
 
   let fileBuffer: Buffer | null = null;
   try {
-    fileBuffer = await readPrivateUpload(media.storageKey, organizationId);
+    fileBuffer = await readFaultMediaBuffer({
+      binaryData: media.binaryData,
+      storageKey: media.storageKey,
+      organizationId,
+    });
   } catch (error) {
     if (error instanceof StorageSecurityError) {
       return NextResponse.json(

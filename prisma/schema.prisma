@@ -290,6 +290,7 @@ model FaultMedia {
   height          Int?
   durationSeconds Int?         @map("duration_seconds")
   transcript      String?      @db.Text
+  binaryData      Bytes?       @map("binary_data")
   createdAt       DateTime     @default(now()) @map("created_at")
 
   @@index([organizationId])

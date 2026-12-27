@@ -30,7 +30,7 @@ Büyük (major) sürümler sabittir. Tam sürüm numaraları Faz 1 sonunda `npm 
 | Grafik | Recharts | güncel | 3.11.3 |
 | Test | Vitest, Playwright | güncel | Vitest 5.1.2, Playwright 1.66.1 |
 | E-posta | Resend veya SMTP | güncel | Resend API (yerleşik fetch) |
-| Sunucu | Ubuntu LTS, Nginx, PM2, Certbot | 24.04 LTS | |
+| Sunucu | Ubuntu LTS, Nginx, PM2, Certbot (veya Vercel + Neon) | 24.04 LTS | Vercel (`fra1`) + Neon PostgreSQL (SSL otomatik) |
 
 ## Dört temel ilke (her fazda zorunlu)
 1. **Güvenlik:** rol ve kiracı kontrolü sunucuda, girdi doğrulama, gizli anahtarlar sunucuda, güvenli yükleme, hız sınırı, HTTPS.
@@ -59,7 +59,7 @@ Ayrıntılar `.cursor/rules/` klasöründeki kural dosyalarındadır. Her fazın
 | 14 | [Yönetici paneli](yol-haritasi/faz-14.md) | [x] |
 | 15 | [Test ve güvenlik/performans sertleştirme](yol-haritasi/faz-15.md) | [x] |
 | 16 | [Production hazırlığı](yol-haritasi/faz-16.md) | [x] |
-| 17 | [Sunucuya dağıtım, alan adı ve SSL](yol-haritasi/faz-17.md) | [ ] |
+| 17 | [Sunucuya dağıtım, alan adı ve SSL](yol-haritasi/faz-17.md) | [x] |
 
 ## Form aşamalarıyla eşleşme
 - Aşama D (fazlar sırayla, yerelde hatasız): Faz 1 ile 15

@@ -4,6 +4,8 @@
 **Program:** Yapay Zekâ Operatörlüğü / Robotik ve Yapay Zekâ, Bartın MYO
 **Ders:** Güncel Yapay Zekâ Uygulamaları
 **Danışman:** Öğr. Gör. Celal DEMİR
+**Canlı Demo URL:** [https://atolye-asistani-kappa.vercel.app](https://atolye-asistani-kappa.vercel.app)
+**GitHub Kaynak Kod:** [https://github.com/esmanuralpdogan/At-lye-asistan-](https://github.com/esmanuralpdogan/At-lye-asistan-)
 
 ---
 

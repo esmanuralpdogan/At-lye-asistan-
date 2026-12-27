@@ -9,7 +9,7 @@ Yapay Zekâ Operatörlüğü Programı
 | Projenin Adı | Atölye Asistanı: KOBİ'ler için Yapay Zekâ Destekli Arıza Takip Platformu |
 | Projenin Konusu ve Amacı | Atölyelerde makine arızalarını yapay zekâ ile analiz eden ve takip eden web platformu geliştirmek. |
 | Kullanılan Temel Teknolojiler | Next.js, TypeScript, PostgreSQL, Prisma, Tailwind CSS, Claude API |
-| Canlı Sunucu (Demo) URL | Canlı yayın sonrası eklenecek (bkz. [docs/canli-dagitim.md](docs/canli-dagitim.md)) |
+| Canlı Sunucu (Demo) URL | [https://atolye-asistani-kappa.vercel.app](https://atolye-asistani-kappa.vercel.app) |
 | GitHub Kaynak Kod Linki | [github.com/esmanuralpdogan/At-lye-asistan-](https://github.com/esmanuralpdogan/At-lye-asistan-) |
 | Öğrencinin Adı Soyadı | Esma Nur ALPDOĞAN |
 | Öğrenci Numarası / Program | 26019921002 / Yapay Zekâ Operatörlüğü |
@@ -33,4 +33,4 @@ Ayrıntılı anlatım için: [PROJE_MAKALESI.md](PROJE_MAKALESI.md)
 
 ## Proje Durumu
 
-Faz 1–16 tamamlandı; Faz 17 canlı dağıtım altyapısı (`vercel.json`, sunucusuz görsel depolama, `/api/health`, VPS şablonları ve canlı doğrulama betiği) hazırlandı. Canlı sunucu ve alan adı bağlandıktan sonra yukarıdaki **Canlı Sunucu (Demo) URL** satırı güncellenecektir.
+Faz 1–17 tamamlandı ve proje **Vercel (`fra1`) + Neon PostgreSQL 17** üzerinde otomatik HTTPS/SSL ile canlı yayına alındı: [https://atolye-asistani-kappa.vercel.app](https://atolye-asistani-kappa.vercel.app)

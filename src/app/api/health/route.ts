@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { connection, NextResponse } from "next/server";
 import { db } from "@/server/db";
 import { logger } from "@/server/logger";
 import { getActiveStorageDriver } from "@/server/storage";
@@ -14,6 +14,7 @@ const HEALTH_HEADERS = {
  * - Hassas yapılandırma, sürüm veya hata ayrıntısı döndürmez.
  */
 export async function GET() {
+  await connection();
   const timestamp = new Date().toISOString();
 
   try {

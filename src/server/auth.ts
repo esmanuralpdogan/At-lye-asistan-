@@ -6,7 +6,15 @@ import { sendPasswordResetEmail } from "@/server/email";
 import { logger } from "@/server/logger";
 
 const isProduction = process.env.NODE_ENV === "production";
-const appUrl = (process.env.APP_URL ?? "http://localhost:3000").replace(/\/+$/, "");
+const isBuildPhase = process.env.NEXT_PHASE === "phase-production-build";
+const rawAppUrl =
+  process.env.APP_URL?.trim() ||
+  (process.env.VERCEL === "1" && process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim()
+    ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL.trim()}`
+    : process.env.VERCEL === "1" && process.env.VERCEL_URL?.trim()
+      ? `https://${process.env.VERCEL_URL.trim()}`
+      : "http://localhost:3000");
+const appUrl = rawAppUrl.replace(/\/+$/, "");
 const useSecureCookies = isProduction && appUrl.startsWith("https://");
 
 function getTrustedOrigins(): string[] {
@@ -22,10 +30,11 @@ function getTrustedOrigins(): string[] {
 function getAuthSecret(): string {
   const secret = process.env.AUTH_SECRET ?? process.env.BETTER_AUTH_SECRET;
   if (!secret || secret.length < 32) {
-    if (isProduction) {
+    if (isProduction && !isBuildPhase) {
       throw new Error("AUTH_SECRET ortam değişkeni en az 32 karakter olmalıdır.");
     }
-    // Geliştirme/derleme sırasında AUTH_SECRET tanımlı değilse yalnızca yerel fallback
+    // Geliştirme veya statik derleme (phase-production-build) aşamasında yedek değer;
+    // çalışma zamanında src/instrumentation.ts ve yukarıdaki kontrol fail-fast zorlar.
     return "dev-only-insecure-secret-replace-in-env-32chars";
   }
   return secret;

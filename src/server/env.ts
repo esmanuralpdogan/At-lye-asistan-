@@ -260,7 +260,21 @@ export class EnvValidationError extends Error {
 export function validateEnv(
   rawEnv: Record<string, string | undefined> = process.env
 ): ServerEnv {
-  const parsed = rawServerEnvSchema.safeParse(rawEnv);
+  const effectiveRawEnv: Record<string, string | undefined> = {
+    ...rawEnv,
+    DATABASE_URL:
+      rawEnv.DATABASE_URL?.trim() ||
+      rawEnv.POSTGRES_PRISMA_URL?.trim() ||
+      rawEnv.POSTGRES_URL?.trim() ||
+      undefined,
+    APP_URL:
+      rawEnv.APP_URL?.trim() ||
+      (rawEnv.VERCEL === "1" && rawEnv.VERCEL_PROJECT_PRODUCTION_URL?.trim()
+        ? `https://${rawEnv.VERCEL_PROJECT_PRODUCTION_URL.trim()}`
+        : undefined),
+  };
+
+  const parsed = rawServerEnvSchema.safeParse(effectiveRawEnv);
 
   if (!parsed.success) {
     const issues: EnvValidationIssue[] = parsed.error.issues.map((issue) => ({
@@ -341,6 +355,23 @@ export function getProductionConfigWarnings(env: ServerEnv): string[] {
         ? "APP_URL yerel HTTP adresi olarak ayarlı; canlı yayında HTTPS (https://...) kullanın."
         : "APP_URL üretimde HTTPS kullanmıyor; Secure çerez ve HSTS için https:// kullanın."
     );
+  }
+
+  if (process.env.VERCEL === "1") {
+    try {
+      const parsedDbUrl = new URL(env.DATABASE_URL);
+      if (
+        parsedDbUrl.hostname === "localhost" ||
+        parsedDbUrl.hostname === "127.0.0.1" ||
+        parsedDbUrl.hostname === "::1"
+      ) {
+        warnings.push(
+          "Vercel ortamında DATABASE_URL localhost gösteriyor; yönetilen PostgreSQL (Neon/Supabase) bağlantı adresi girin."
+        );
+      }
+    } catch {
+      // Zod aşamasında doğrulanmıştır
+    }
   }
 
   if (!env.ANTHROPIC_API_KEY) {

@@ -144,6 +144,21 @@ describe("Ortam değişkeni Zod doğrulaması (src/server/env.ts)", () => {
       })
     ).toThrow(EnvValidationError);
   });
+
+  it("Vercel ortamında POSTGRES_PRISMA_URL ve VERCEL_PROJECT_PRODUCTION_URL yedeklerini çözümler", () => {
+    const resolved = validateEnv({
+      NODE_ENV: "production",
+      VERCEL: "1",
+      VERCEL_PROJECT_PRODUCTION_URL: "atolye-asistani.vercel.app",
+      POSTGRES_PRISMA_URL:
+        "postgresql://neon_user:strongpass@ep-demo.eu-central-1.aws.neon.tech/atolye_asistani?sslmode=require",
+      AUTH_SECRET: VALID_PROD_ENV.AUTH_SECRET,
+    });
+
+    expect(resolved.APP_URL).toBe("https://atolye-asistani.vercel.app");
+    expect(resolved.DATABASE_URL).toContain("neon.tech");
+    expect(resolved.STORAGE_DRIVER).toBe("database");
+  });
 });
 
 describe("Sunucusuz ve yerel medya depolama sürücüsü (src/server/storage.ts)", () => {

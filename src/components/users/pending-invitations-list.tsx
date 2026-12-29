@@ -126,9 +126,9 @@ export function PendingInvitationsList({ invitations }: PendingInvitationsListPr
               key={invite.id}
               className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6"
             >
-              <div className="space-y-1">
+              <div className="min-w-0 space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-base font-semibold text-foreground">{invite.email}</span>
+                  <span className="break-all text-base font-semibold text-foreground">{invite.email}</span>
                   <RoleBadge role={invite.role} />
                 </div>
                 <p className="text-xs text-foreground-muted">

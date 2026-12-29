@@ -24,6 +24,7 @@ import {
 import {
   faultReportFormSchema,
   faultResolutionFormSchema,
+  updateFaultCategorySchema,
 } from "@/lib/validation/faults";
 import { machineFormSchema } from "@/lib/validation/machines";
 import {
@@ -218,6 +219,22 @@ describe("Makine ve arıza Zod şemaları", () => {
         summary: "Filtre değiştirildi",
         laborMinutes: "12.5",
         markAsResolved: true,
+      }).success
+    ).toBe(false);
+  });
+
+  it("updateFaultCategorySchema geçerli kategorileri kabul edip geçersizleri reddeder", () => {
+    expect(
+      updateFaultCategorySchema.safeParse({
+        faultId: "clxfault12345",
+        category: FaultCategory.HYDRAULIC,
+      }).success
+    ).toBe(true);
+
+    expect(
+      updateFaultCategorySchema.safeParse({
+        faultId: "clxfault12345",
+        category: "INVALID_CAT",
       }).success
     ).toBe(false);
   });

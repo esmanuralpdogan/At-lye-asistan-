@@ -9,7 +9,7 @@ import { auth } from "@/server/auth";
 import { db } from "@/server/db";
 import { hashInvitationToken } from "@/server/invitation-tokens";
 import { logger } from "@/server/logger";
-import { checkRateLimit, getClientIpFromHeaders } from "@/server/rate-limit";
+import { checkPersistentRateLimit, getClientIpFromHeaders } from "@/server/rate-limit";
 
 const RATE_LIMIT_ERROR =
   "Çok fazla deneme yaptınız. Lütfen birkaç dakika bekleyip tekrar deneyin.";
@@ -30,7 +30,7 @@ export async function acceptInvitationAction(
 
   const requestHeaders = await headers();
   const clientIp = getClientIpFromHeaders(requestHeaders);
-  const rateCheck = checkRateLimit(`accept-invite:${clientIp}`, {
+  const rateCheck = await checkPersistentRateLimit(`accept-invite:${clientIp}`, {
     max: 10,
     windowMs: 15 * 60 * 1000,
   });

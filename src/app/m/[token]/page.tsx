@@ -271,7 +271,7 @@ async function MachineQrScanContent({ params }: MachineQrScanPageProps) {
                       <Building2 aria-hidden="true" className="size-3.5" />
                       <span>Seri Numarası</span>
                     </dt>
-                    <dd className="mt-1 font-mono font-medium text-foreground">
+                    <dd className="mt-1 break-all font-mono font-medium text-foreground">
                       {machine.serialNumber ?? "—"}
                     </dd>
                   </div>

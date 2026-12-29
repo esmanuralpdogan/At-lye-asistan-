@@ -19,7 +19,7 @@ import {
   getInvitationExpiryDate,
 } from "@/server/invitation-tokens";
 import { logger } from "@/server/logger";
-import { checkRateLimit } from "@/server/rate-limit";
+import { checkPersistentRateLimit } from "@/server/rate-limit";
 import { assertRoleWithTenantDb } from "@/server/tenant-db";
 
 export type InviteActionState = {
@@ -99,7 +99,7 @@ export async function createInvitationAction(
     };
   }
 
-  const rateCheck = checkRateLimit(`invite:${session.user.organizationId}`, {
+  const rateCheck = await checkPersistentRateLimit(`invite:${session.user.organizationId}`, {
     max: 20,
     windowMs: 15 * 60 * 1000,
   });
@@ -205,7 +205,7 @@ export async function revokeInvitationAction(invitationId: string): Promise<User
     return { status: "error", message: "Yetki doğrulanamadı." };
   }
 
-  const rateCheck = checkRateLimit(
+  const rateCheck = await checkPersistentRateLimit(
     `invite-revoke:${session.user.organizationId}:${session.user.id}`,
     {
       max: 30,
@@ -274,7 +274,7 @@ export async function updateUserRoleAction(
     return { status: "error", message: "Yetki doğrulanamadı." };
   }
 
-  const rateCheck = checkRateLimit(
+  const rateCheck = await checkPersistentRateLimit(
     `user-role-update:${session.user.organizationId}:${session.user.id}`,
     {
       max: 30,
@@ -401,7 +401,7 @@ export async function toggleUserActiveAction(
     return { status: "error", message: "Yetki doğrulanamadı." };
   }
 
-  const rateCheck = checkRateLimit(
+  const rateCheck = await checkPersistentRateLimit(
     `user-active-toggle:${session.user.organizationId}:${session.user.id}`,
     {
       max: 30,

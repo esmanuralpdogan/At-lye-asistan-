@@ -8,7 +8,7 @@ import {
   type NotificationPreferencesInput,
 } from "@/lib/validation/notifications";
 import { AuthorizationError } from "@/server/authorization";
-import { checkRateLimit } from "@/server/rate-limit";
+import { checkPersistentRateLimit } from "@/server/rate-limit";
 import { assertRoleWithTenantDb } from "@/server/tenant-db";
 
 export type NotificationActionResult = {
@@ -39,7 +39,7 @@ export async function markNotificationReadAction(
     return { status: "error", message: "Oturum doğrulanamadı." };
   }
 
-  const rateCheck = checkRateLimit(
+  const rateCheck = await checkPersistentRateLimit(
     `notif-read-one:${session.user.organizationId}:${session.user.id}`,
     { max: 120, windowMs: 15 * 60 * 1000 }
   );
@@ -99,7 +99,7 @@ export async function markAllNotificationsReadAction(): Promise<NotificationActi
     return { status: "error", message: "Oturum doğrulanamadı." };
   }
 
-  const rateCheck = checkRateLimit(
+  const rateCheck = await checkPersistentRateLimit(
     `notif-read-all:${session.user.organizationId}:${session.user.id}`,
     { max: 30, windowMs: 15 * 60 * 1000 }
   );
@@ -151,7 +151,7 @@ export async function updateNotificationPreferencesAction(
     return { status: "error", message: "Oturum doğrulanamadı." };
   }
 
-  const rateCheck = checkRateLimit(
+  const rateCheck = await checkPersistentRateLimit(
     `notif-pref:${session.user.organizationId}:${session.user.id}`,
     { max: 30, windowMs: 15 * 60 * 1000 }
   );

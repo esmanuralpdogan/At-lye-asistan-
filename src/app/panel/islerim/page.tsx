@@ -258,7 +258,7 @@ async function MyJobsContent({ searchParams }: MyJobsPageProps) {
               id="my-jobs-priority"
               name="aciliyet"
               defaultValue={query.aciliyet ?? ""}
-              className="flex min-h-11 w-full rounded-lg border border-input bg-surface px-3 py-2 text-sm text-foreground shadow-2xs outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40"
+              className="flex min-h-11 w-full rounded-lg border border-input bg-surface px-3 py-2 text-base text-foreground shadow-2xs outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40 sm:text-sm"
             >
               <option value="">Tüm aciliyetler</option>
               {FAULT_PRIORITY_LIST.map((priority) => (
@@ -283,7 +283,10 @@ async function MyJobsContent({ searchParams }: MyJobsPageProps) {
               Gösterilen kayıt:{" "}
               <strong className="text-foreground">{data.totalFilteredCount}</strong> iş
             </span>
-            <Link href="/panel/islerim" className="font-semibold text-primary hover:underline">
+            <Link
+              href="/panel/islerim"
+              className="inline-flex min-h-11 items-center rounded-lg px-2.5 text-sm font-semibold text-primary hover:bg-primary/10 hover:underline"
+            >
               Aktif İşlerime Dön
             </Link>
           </div>

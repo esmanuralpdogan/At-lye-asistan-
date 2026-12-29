@@ -34,12 +34,16 @@ export function NotificationPreferencesForm({
   const handleSave = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     startTransition(async () => {
-      const result = await updateNotificationPreferencesAction(prefs);
-      if (result.status === "success") {
-        toast.success(result.message);
-        router.refresh();
-      } else {
-        toast.error(result.message);
+      try {
+        const result = await updateNotificationPreferencesAction(prefs);
+        if (result.status === "success") {
+          toast.success(result.message);
+          router.refresh();
+        } else {
+          toast.error(result.message);
+        }
+      } catch {
+        toast.error("Bağlantı kurulamadı. Lütfen internetinizi kontrol edip tekrar deneyin.");
       }
     });
   };
@@ -137,8 +141,8 @@ export function NotificationPreferencesForm({
           {/* E-posta Bildirimleri */}
           <div className="space-y-3">
             <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
-              <Mail aria-hidden="true" className="size-4 text-primary" />
-              <span>E-posta Bildirimleri ({userEmail})</span>
+              <Mail aria-hidden="true" className="size-4 shrink-0 text-primary" />
+              <span className="min-w-0 break-all">E-posta Bildirimleri ({userEmail})</span>
             </h3>
 
             <div className="divide-y divide-border rounded-xl border border-border bg-surface-muted/40">

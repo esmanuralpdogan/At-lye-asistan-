@@ -146,7 +146,7 @@ export function MachineFilters({
               type="button"
               onClick={handleClearSearch}
               aria-label="Arama metnini temizle"
-              className="absolute top-1/2 right-1 inline-flex size-9 -translate-y-1/2 items-center justify-center rounded-md text-foreground-muted hover:bg-surface-muted hover:text-foreground"
+              className="absolute top-1/2 right-0 inline-flex size-11 -translate-y-1/2 items-center justify-center rounded-md text-foreground-muted hover:bg-surface-muted hover:text-foreground"
             >
               <X aria-hidden="true" className="size-4" />
             </button>
@@ -177,7 +177,7 @@ export function MachineFilters({
             value={initialStatus ?? ""}
             disabled={isPending}
             onChange={(event) => navigateWithParams({ durum: event.target.value })}
-            className="flex min-h-11 w-full rounded-lg border border-input bg-surface px-3 py-2 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-60"
+            className="flex min-h-11 w-full rounded-lg border border-input bg-surface px-3 py-2 text-base text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-60 sm:text-sm"
           >
             <option value="">Tüm durumlar</option>
             {MACHINE_STATUS_LIST.map((status) => (
@@ -200,7 +200,7 @@ export function MachineFilters({
             value={initialCriticality ?? ""}
             disabled={isPending}
             onChange={(event) => navigateWithParams({ kritiklik: event.target.value })}
-            className="flex min-h-11 w-full rounded-lg border border-input bg-surface px-3 py-2 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-60"
+            className="flex min-h-11 w-full rounded-lg border border-input bg-surface px-3 py-2 text-base text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-60 sm:text-sm"
           >
             <option value="">Tüm kritiklikler</option>
             {MACHINE_CRITICALITY_LIST.map((level) => (
@@ -225,7 +225,7 @@ export function MachineFilters({
             onChange={(event) =>
               navigateWithParams({ sira: event.target.value as MachineSortOption })
             }
-            className="flex min-h-11 w-full rounded-lg border border-input bg-surface px-3 py-2 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-60"
+            className="flex min-h-11 w-full rounded-lg border border-input bg-surface px-3 py-2 text-base text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-60 sm:text-sm"
           >
             {(Object.keys(SORT_LABELS) as MachineSortOption[]).map((sortKey) => (
               <option key={sortKey} value={sortKey}>
@@ -250,7 +250,7 @@ export function MachineFilters({
               onChange={(event) =>
                 navigateWithParams({ arsiv: event.target.value as MachineArchiveFilter })
               }
-              className="flex min-h-11 w-full rounded-lg border border-input bg-surface px-3 py-2 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-60"
+              className="flex min-h-11 w-full rounded-lg border border-input bg-surface px-3 py-2 text-base text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-60 sm:text-sm"
             >
               <option value="active">Aktif makineler</option>
               <option value="archived">Arşivlenmiş ({archivedCount})</option>

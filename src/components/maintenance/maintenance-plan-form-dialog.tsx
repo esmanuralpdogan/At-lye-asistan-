@@ -228,8 +228,8 @@ export function MaintenancePlanFormDialog({
                     }}
                     className={
                       selected
-                        ? "min-h-9 rounded-full border border-primary bg-primary/12 px-3 text-xs font-semibold text-primary"
-                        : "min-h-9 rounded-full border border-border bg-surface-muted px-3 text-xs font-medium text-foreground-muted hover:text-foreground"
+                        ? "min-h-11 rounded-full border border-primary bg-primary/12 px-3 text-xs font-semibold text-primary"
+                        : "min-h-11 rounded-full border border-border bg-surface-muted px-3 text-xs font-medium text-foreground-muted hover:text-foreground"
                     }
                   >
                     {preset.label}

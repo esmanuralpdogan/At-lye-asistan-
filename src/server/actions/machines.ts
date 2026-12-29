@@ -11,7 +11,7 @@ import { AuthorizationError } from "@/server/authorization";
 import { invalidateAdminDashboardCache } from "@/server/dashboard-cache";
 import { logger } from "@/server/logger";
 import { generateMachineQrToken } from "@/server/qr-tokens";
-import { checkRateLimit } from "@/server/rate-limit";
+import { checkPersistentRateLimit } from "@/server/rate-limit";
 import { assertRoleWithTenantDb } from "@/server/tenant-db";
 
 export type MachineFormActionState = {
@@ -93,7 +93,7 @@ export async function createMachineAction(
     };
   }
 
-  const rateCheck = checkRateLimit(`machine-write:${session.user.organizationId}:${session.user.id}`, {
+  const rateCheck = await checkPersistentRateLimit(`machine-write:${session.user.organizationId}:${session.user.id}`, {
     max: 60,
     windowMs: 15 * 60 * 1000,
   });
@@ -222,7 +222,7 @@ export async function updateMachineAction(
     };
   }
 
-  const rateCheck = checkRateLimit(`machine-write:${session.user.organizationId}:${session.user.id}`, {
+  const rateCheck = await checkPersistentRateLimit(`machine-write:${session.user.organizationId}:${session.user.id}`, {
     max: 60,
     windowMs: 15 * 60 * 1000,
   });
@@ -349,7 +349,7 @@ export async function archiveMachineAction(rawMachineId: string): Promise<Machin
     return { status: "error", message: "Geçersiz makine kimliği." };
   }
 
-  const rateCheck = checkRateLimit(`machine-write:${session.user.organizationId}:${session.user.id}`, {
+  const rateCheck = await checkPersistentRateLimit(`machine-write:${session.user.organizationId}:${session.user.id}`, {
     max: 60,
     windowMs: 15 * 60 * 1000,
   });
@@ -420,7 +420,7 @@ export async function restoreMachineAction(rawMachineId: string): Promise<Machin
     return { status: "error", message: "Geçersiz makine kimliği." };
   }
 
-  const rateCheck = checkRateLimit(`machine-write:${session.user.organizationId}:${session.user.id}`, {
+  const rateCheck = await checkPersistentRateLimit(`machine-write:${session.user.organizationId}:${session.user.id}`, {
     max: 60,
     windowMs: 15 * 60 * 1000,
   });
@@ -493,7 +493,7 @@ export async function regenerateMachineQrTokenAction(
     return { status: "error", message: "Geçersiz makine kimliği." };
   }
 
-  const rateCheck = checkRateLimit(`machine-qr-rotate:${session.user.organizationId}:${session.user.id}`, {
+  const rateCheck = await checkPersistentRateLimit(`machine-qr-rotate:${session.user.organizationId}:${session.user.id}`, {
     max: 30,
     windowMs: 15 * 60 * 1000,
   });

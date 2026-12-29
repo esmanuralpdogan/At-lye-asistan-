@@ -90,12 +90,16 @@ export function AdminDashboardControls({
 
   function handleRefresh() {
     startRefreshTransition(async () => {
-      const result = await refreshAdminDashboardAction();
-      if (result.status === "success") {
-        toast.success(result.message);
-        router.refresh();
-      } else {
-        toast.error(result.message);
+      try {
+        const result = await refreshAdminDashboardAction();
+        if (result.status === "success") {
+          toast.success(result.message);
+          router.refresh();
+        } else {
+          toast.error(result.message);
+        }
+      } catch {
+        toast.error("Bağlantı kurulamadı. Lütfen internetinizi kontrol edip tekrar deneyin.");
       }
     });
   }
@@ -226,7 +230,7 @@ export function AdminDashboardControls({
                 setCustomFrom(event.target.value);
                 setClientError(null);
               }}
-              className="flex min-h-11 w-full rounded-lg border border-input bg-surface px-3 py-2 text-sm text-foreground shadow-2xs outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40"
+              className="flex min-h-11 w-full rounded-lg border border-input bg-surface px-3 py-2 text-base text-foreground shadow-2xs outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40 sm:text-sm"
               required
             />
           </div>
@@ -248,7 +252,7 @@ export function AdminDashboardControls({
                 setCustomTo(event.target.value);
                 setClientError(null);
               }}
-              className="flex min-h-11 w-full rounded-lg border border-input bg-surface px-3 py-2 text-sm text-foreground shadow-2xs outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40"
+              className="flex min-h-11 w-full rounded-lg border border-input bg-surface px-3 py-2 text-base text-foreground shadow-2xs outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40 sm:text-sm"
               required
             />
           </div>

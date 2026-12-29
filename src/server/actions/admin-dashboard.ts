@@ -3,7 +3,7 @@
 import { UserRole } from "@/generated/prisma/enums";
 import { AuthorizationError } from "@/server/authorization";
 import { invalidateAdminDashboardCache } from "@/server/dashboard-cache";
-import { checkRateLimit } from "@/server/rate-limit";
+import { checkPersistentRateLimit } from "@/server/rate-limit";
 import { assertRoleWithTenantDb } from "@/server/tenant-db";
 
 export type RefreshAdminDashboardResult = {
@@ -26,7 +26,7 @@ export async function refreshAdminDashboardAction(): Promise<RefreshAdminDashboa
     return { status: "error", message: "Oturum doğrulanamadı. Lütfen tekrar giriş yapın." };
   }
 
-  const rateCheck = checkRateLimit(
+  const rateCheck = await checkPersistentRateLimit(
     `admin-dashboard-refresh:${session.user.organizationId}:${session.user.id}`,
     {
       max: 20,

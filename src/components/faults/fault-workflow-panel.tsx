@@ -10,12 +10,13 @@ import {
   Lock,
   RotateCcw,
   Search,
+  Tag,
   UserCheck,
   Users,
   Wrench,
 } from "lucide-react";
 import { toast } from "sonner";
-import { FaultStatus, UserRole } from "@/generated/prisma/enums";
+import { FaultCategory, FaultStatus, UserRole } from "@/generated/prisma/enums";
 import { FormAlert } from "@/components/auth/form-alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -34,13 +35,19 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { FAULT_STATUS_LABELS, USER_ROLE_LABELS } from "@/lib/domain-labels";
+import {
+  FAULT_CATEGORY_LABELS,
+  FAULT_STATUS_LABELS,
+  USER_ROLE_LABELS,
+} from "@/lib/domain-labels";
 import {
   getAllowedNextStatuses,
   getTransitionActionLabel,
 } from "@/lib/fault-workflow";
+import { FAULT_CATEGORY_LIST } from "@/lib/validation/machine-history";
 import {
   assignFaultTechnicianAction,
+  updateFaultCategoryAction,
   updateFaultStatusAction,
 } from "@/server/actions/faults";
 import type { AssignableTechnicianOption } from "@/server/faults";
@@ -48,6 +55,7 @@ import type { AssignableTechnicianOption } from "@/server/faults";
 type FaultWorkflowPanelProps = {
   faultId: string;
   currentStatus: FaultStatus;
+  currentCategory: FaultCategory;
   assignedTo: { id: string; fullName: string } | null;
   hasMaintenanceLogs: boolean;
   currentUserId: string;
@@ -73,6 +81,7 @@ function renderForwardActionIcon(targetStatus: FaultStatus) {
 export function FaultWorkflowPanel({
   faultId,
   currentStatus,
+  currentCategory,
   assignedTo,
   hasMaintenanceLogs,
   currentUserId,
@@ -83,10 +92,13 @@ export function FaultWorkflowPanel({
   const [draftAssigneeId, setDraftAssigneeId] = useState<string | null>(null);
   const selectedAssigneeId = draftAssigneeId ?? assignedTo?.id ?? "";
   const setSelectedAssigneeId = (value: string) => setDraftAssigneeId(value);
+  const [draftCategory, setDraftCategory] = useState<FaultCategory | null>(null);
+  const selectedCategory = draftCategory ?? currentCategory;
   const [statusNote, setStatusNote] = useState("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isCloseDialogOpen, setIsCloseDialogOpen] = useState(false);
   const [isAssignPending, startAssignTransition] = useTransition();
+  const [isCategoryPending, startCategoryTransition] = useTransition();
   const [isStatusPending, startStatusTransition] = useTransition();
 
   const isClosed = currentStatus === FaultStatus.CLOSED;
@@ -114,6 +126,32 @@ export function FaultWorkflowPanel({
         }
 
         setDraftAssigneeId(null);
+        toast.success(result.message);
+        router.refresh();
+      } catch {
+        const msg = "Bağlantı kurulamadı. Lütfen internetinizi kontrol edip tekrar deneyin.";
+        setErrorMessage(msg);
+        toast.error(msg);
+      }
+    });
+  }
+
+  function handleSaveCategory(nextCategory: FaultCategory) {
+    setErrorMessage(null);
+    startCategoryTransition(async () => {
+      try {
+        const result = await updateFaultCategoryAction({
+          faultId,
+          category: nextCategory,
+        });
+
+        if (result.status === "error") {
+          setErrorMessage(result.message);
+          toast.error(result.message);
+          return;
+        }
+
+        setDraftCategory(null);
         toast.success(result.message);
         router.refresh();
       } catch {
@@ -239,7 +277,7 @@ export function FaultWorkflowPanel({
               value={selectedAssigneeId}
               onChange={(event) => setSelectedAssigneeId(event.target.value)}
               disabled={isClosed || isAssignPending || isStatusPending}
-              className="flex min-h-11 w-full rounded-lg border border-input bg-surface px-3 py-2 text-sm text-foreground shadow-2xs outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40 disabled:cursor-not-allowed disabled:opacity-60"
+              className="flex min-h-11 w-full rounded-lg border border-input bg-surface px-3 py-2 text-base text-foreground shadow-2xs outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40 disabled:cursor-not-allowed disabled:opacity-60 sm:text-sm"
             >
               <option value="" disabled={!canUnassign && assignedTo !== null}>
                 Atanmadı
@@ -278,7 +316,66 @@ export function FaultWorkflowPanel({
           </div>
         </section>
 
-        {/* 2. Durum Geçiş Kontrolleri */}
+        {/* 2. Arıza Kategorisi (Tekrar Eden Arıza ve Raporlama İçin) */}
+        <section
+          aria-labelledby="fault-category-heading"
+          className="space-y-2.5 border-t border-border pt-4"
+        >
+          <h3
+            id="fault-category-heading"
+            className="flex items-center gap-1.5 text-sm font-semibold text-foreground"
+          >
+            <Tag aria-hidden="true" className="size-4 text-primary" />
+            <span>Arıza Kategorisi</span>
+          </h3>
+
+          <div className="space-y-2">
+            <label
+              htmlFor="fault-category-select"
+              className="block text-xs font-medium text-foreground-muted"
+            >
+              Sınıflandırma (tekrarlayan arıza ve maliyet raporu için)
+            </label>
+            <select
+              id="fault-category-select"
+              value={selectedCategory}
+              onChange={(event) => setDraftCategory(event.target.value as FaultCategory)}
+              disabled={isClosed || isCategoryPending || isStatusPending}
+              className="flex min-h-11 w-full rounded-lg border border-input bg-surface px-3 py-2 text-base text-foreground shadow-2xs outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40 disabled:cursor-not-allowed disabled:opacity-60 sm:text-sm"
+            >
+              {FAULT_CATEGORY_LIST.map((category) => (
+                <option key={category} value={category}>
+                  {FAULT_CATEGORY_LABELS[category]}
+                </option>
+              ))}
+            </select>
+
+            {!isClosed ? (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => handleSaveCategory(selectedCategory)}
+                disabled={
+                  isCategoryPending ||
+                  isStatusPending ||
+                  selectedCategory === currentCategory
+                }
+                className="w-full"
+              >
+                {isCategoryPending ? (
+                  <>
+                    <Loader2 aria-hidden="true" className="size-4 motion-safe:animate-spin" />
+                    <span>Kaydediliyor...</span>
+                  </>
+                ) : (
+                  <span>Kategoriyi Güncelle</span>
+                )}
+              </Button>
+            ) : null}
+          </div>
+        </section>
+
+        {/* 3. Durum Geçiş Kontrolleri */}
         <section
           aria-labelledby="fault-transition-heading"
           className="space-y-3 border-t border-border pt-4"

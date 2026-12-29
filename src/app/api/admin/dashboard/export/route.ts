@@ -8,7 +8,7 @@ import {
 } from "@/lib/validation/admin-dashboard";
 import { getCachedAdminDashboardData } from "@/server/admin-dashboard";
 import { AuthorizationError } from "@/server/authorization";
-import { checkRateLimit } from "@/server/rate-limit";
+import { checkPersistentRateLimit } from "@/server/rate-limit";
 import { assertRoleWithTenantDb } from "@/server/tenant-db";
 
 const NO_STORE_HEADERS = {
@@ -57,7 +57,7 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  const rateCheck = checkRateLimit(
+  const rateCheck = await checkPersistentRateLimit(
     `admin-dashboard-csv:${session.user.organizationId}:${session.user.id}`,
     {
       max: 20,

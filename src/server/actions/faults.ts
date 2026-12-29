@@ -10,7 +10,11 @@ import {
   UserRole,
 } from "@/generated/prisma/enums";
 import { computeEstimatedDowntimeCost } from "@/lib/cost-calculation";
-import { AI_FEEDBACK_RATING_LABELS, FAULT_STATUS_LABELS } from "@/lib/domain-labels";
+import {
+  AI_FEEDBACK_RATING_LABELS,
+  FAULT_CATEGORY_LABELS,
+  FAULT_STATUS_LABELS,
+} from "@/lib/domain-labels";
 import {
   ACTIVE_FAULT_STATUSES,
   calculateDowntimeMinutes,
@@ -22,6 +26,7 @@ import {
   aiAnalysisFeedbackSchema,
   assignFaultTechnicianSchema,
   faultResolutionFormSchema,
+  updateFaultCategorySchema,
   updateFaultStatusSchema,
   type FaultResolutionFormRawValues,
 } from "@/lib/validation/faults";
@@ -34,7 +39,7 @@ import { db } from "@/server/db";
 import { invalidateAdminDashboardCache } from "@/server/dashboard-cache";
 import { logger } from "@/server/logger";
 import { syncRecurringFaultFlagsForMachineCategory } from "@/server/machine-history";
-import { checkRateLimit } from "@/server/rate-limit";
+import { checkPersistentRateLimit } from "@/server/rate-limit";
 import { assertRoleWithTenantDb, type TenantDb } from "@/server/tenant-db";
 
 const WORKFLOW_ALLOWED_ROLES: readonly UserRole[] = [
@@ -164,7 +169,7 @@ export async function assignFaultTechnicianAction(rawInput: {
     return { status: "error", message: "Oturum doğrulanamadı. Lütfen tekrar giriş yapın." };
   }
 
-  const rateCheck = checkRateLimit(
+  const rateCheck = await checkPersistentRateLimit(
     `fault-workflow:${session.user.organizationId}:${session.user.id}`,
     {
       max: 80,
@@ -325,7 +330,7 @@ export async function updateFaultStatusAction(rawInput: {
     return { status: "error", message: "Oturum doğrulanamadı. Lütfen tekrar giriş yapın." };
   }
 
-  const rateCheck = checkRateLimit(
+  const rateCheck = await checkPersistentRateLimit(
     `fault-workflow:${session.user.organizationId}:${session.user.id}`,
     {
       max: 80,
@@ -569,7 +574,7 @@ export async function saveFaultResolutionAction(
     };
   }
 
-  const rateCheck = checkRateLimit(
+  const rateCheck = await checkPersistentRateLimit(
     `fault-resolution:${session.user.organizationId}:${session.user.id}`,
     {
       max: 60,
@@ -836,7 +841,7 @@ export async function submitAiAnalysisFeedbackAction(rawInput: {
     return { status: "error", message: "Oturum doğrulanamadı. Lütfen tekrar giriş yapın." };
   }
 
-  const rateCheck = checkRateLimit(
+  const rateCheck = await checkPersistentRateLimit(
     `ai-feedback:${session.user.organizationId}:${session.user.id}`,
     {
       max: 60,
@@ -973,6 +978,115 @@ export async function submitAiAnalysisFeedbackAction(rawInput: {
     return {
       status: "error",
       message: "Geri bildirim kaydedilirken bir hata oluştu. Lütfen tekrar deneyin.",
+    };
+  }
+}
+
+/**
+ * Teknisyen veya yöneticinin arıza kategorisini manuel olarak güncellemesini sağlar.
+ * Kategori değiştiğinde hem eski hem yeni kategori için 30 günlük tekrar eden arıza
+ * bayrakları otomatik senkronize edilir.
+ */
+export async function updateFaultCategoryAction(rawInput: {
+  faultId: string;
+  category: FaultCategory;
+}): Promise<FaultWorkflowMutationResult> {
+  let session;
+  let tenantDb;
+  try {
+    ({ session, tenantDb } = await assertRoleWithTenantDb(WORKFLOW_ALLOWED_ROLES));
+  } catch (error) {
+    if (error instanceof AuthorizationError) {
+      return { status: "error", message: error.message };
+    }
+    return { status: "error", message: "Oturum doğrulanamadı. Lütfen tekrar giriş yapın." };
+  }
+
+  const rateCheck = await checkPersistentRateLimit(
+    `fault-workflow:${session.user.organizationId}:${session.user.id}`,
+    {
+      max: 80,
+      windowMs: 15 * 60 * 1000,
+    }
+  );
+  if (!rateCheck.allowed) {
+    return {
+      status: "error",
+      message: "Kısa sürede çok fazla işlem yapıldı. Lütfen birkaç dakika sonra tekrar deneyin.",
+    };
+  }
+
+  const parsed = updateFaultCategorySchema.safeParse(rawInput);
+  if (!parsed.success) {
+    const firstIssue = parsed.error.issues[0]?.message;
+    return {
+      status: "error",
+      message: firstIssue ?? "Geçersiz arıza kategorisi seçimi.",
+    };
+  }
+
+  const { faultId, category } = parsed.data;
+
+  try {
+    const fault = await tenantDb.fault.findUnique({
+      where: { id: faultId },
+      select: {
+        id: true,
+        status: true,
+        category: true,
+        machineId: true,
+        machine: {
+          select: {
+            qrToken: true,
+          },
+        },
+      },
+    });
+
+    if (!fault) {
+      return { status: "error", message: "Arıza kaydı işletmenizde bulunamadı." };
+    }
+
+    if (fault.status === FaultStatus.CLOSED) {
+      return {
+        status: "error",
+        message: "Kapatılmış arızaların kategorisi değiştirilemez.",
+      };
+    }
+
+    if (fault.category === category) {
+      return {
+        status: "success",
+        message: `Arıza zaten "${FAULT_CATEGORY_LABELS[category]}" kategorisinde.`,
+      };
+    }
+
+    await tenantDb.fault.update({
+      where: { id: fault.id },
+      data: { category },
+    });
+
+    await Promise.all([
+      syncRecurringFaultFlagsForMachineCategory(tenantDb, fault.machineId, fault.category),
+      syncRecurringFaultFlagsForMachineCategory(tenantDb, fault.machineId, category),
+    ]);
+
+    revalidateFaultWorkflowPaths({
+      organizationId: session.user.organizationId,
+      faultId: fault.id,
+      machineId: fault.machineId,
+      machineQrToken: fault.machine.qrToken,
+    });
+
+    return {
+      status: "success",
+      message: `Arıza kategorisi "${FAULT_CATEGORY_LABELS[category]}" olarak güncellendi.`,
+    };
+  } catch (error) {
+    logger.error("faults.category_update_failed", { error });
+    return {
+      status: "error",
+      message: "Arıza kategorisi güncellenirken bir hata oluştu. Lütfen tekrar deneyin.",
     };
   }
 }

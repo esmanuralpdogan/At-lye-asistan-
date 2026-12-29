@@ -211,14 +211,14 @@ export function UserManagementList({ users, currentUserId }: UserManagementListP
               return (
                 <article key={user.id} className="space-y-3 p-4">
                   <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div>
+                    <div className="min-w-0">
                       <p className="text-base font-semibold text-foreground">
                         {user.fullName}{" "}
                         {isSelf ? (
                           <span className="text-xs font-medium text-primary">(Siz)</span>
                         ) : null}
                       </p>
-                      <p className="text-sm text-foreground-muted">{user.email}</p>
+                      <p className="break-all text-sm text-foreground-muted">{user.email}</p>
                       {user.phone ? (
                         <p className="text-xs text-foreground-muted">{user.phone}</p>
                       ) : null}

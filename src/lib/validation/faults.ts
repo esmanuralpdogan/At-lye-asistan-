@@ -1,5 +1,10 @@
 import * as z from "zod";
-import { AiFeedbackRating, FaultPriority, FaultStatus } from "@/generated/prisma/enums";
+import {
+  AiFeedbackRating,
+  FaultCategory,
+  FaultPriority,
+  FaultStatus,
+} from "@/generated/prisma/enums";
 import { machineIdSchema } from "@/lib/validation/machines";
 
 export const FAULT_PRIORITY_LIST: ReadonlyArray<FaultPriority> = [
@@ -51,6 +56,21 @@ export const faultStatusSchema = z.enum(
   ],
   {
     error: "Geçerli bir arıza durumu seçin.",
+  }
+);
+
+export const faultCategorySchema = z.enum(
+  [
+    FaultCategory.MECHANICAL,
+    FaultCategory.ELECTRICAL,
+    FaultCategory.HYDRAULIC,
+    FaultCategory.PNEUMATIC,
+    FaultCategory.SOFTWARE,
+    FaultCategory.THERMAL,
+    FaultCategory.OTHER,
+  ],
+  {
+    error: "Geçerli bir arıza kategorisi seçin.",
   }
 );
 
@@ -347,6 +367,11 @@ export type FaultResolutionFormRawValues = {
   resolvedAt: string;
   markAsResolved: boolean;
 };
+
+export const updateFaultCategorySchema = z.object({
+  faultId: faultIdSchema,
+  category: faultCategorySchema,
+});
 
 export const aiAnalysisFeedbackSchema = z.object({
   faultId: faultIdSchema,

@@ -425,7 +425,7 @@ export function FaultResolutionSection({
                     type="button"
                     disabled={isPending}
                     onClick={() => setLaborMinutes(String(minutes))}
-                    className={`min-h-10 rounded-lg border px-3 text-xs font-semibold transition-colors ${
+                    className={`min-h-11 rounded-lg border px-3 text-xs font-semibold transition-colors ${
                       laborMinutes === String(minutes)
                         ? "border-primary bg-primary/12 text-primary"
                         : "border-border bg-surface text-foreground-muted hover:border-primary/40 hover:text-foreground"
@@ -496,7 +496,7 @@ export function FaultResolutionSection({
                       <button
                         type="button"
                         onClick={() => setResolvedAt(toLocalDateTimeInputValue(new Date()))}
-                        className="text-xs font-semibold text-primary hover:underline"
+                        className="inline-flex min-h-11 items-center rounded-lg px-2.5 text-xs font-semibold text-primary hover:bg-primary/10 hover:underline"
                       >
                         Şu Anı Doldur
                       </button>

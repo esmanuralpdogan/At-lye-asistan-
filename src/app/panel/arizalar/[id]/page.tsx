@@ -239,6 +239,7 @@ async function FaultDetailContent({ params }: FaultDetailPageProps) {
             <FaultWorkflowPanel
               faultId={fault.id}
               currentStatus={fault.status}
+              currentCategory={fault.category}
               assignedTo={fault.assignedTo}
               hasMaintenanceLogs={fault.maintenanceLogs.length > 0}
               currentUserId={session.user.id}

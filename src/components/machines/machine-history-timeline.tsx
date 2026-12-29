@@ -438,7 +438,7 @@ export function MachineHistoryTimeline({
                   type="button"
                   onClick={handleClearSearch}
                   aria-label="Arama metnini temizle"
-                  className="absolute top-1/2 right-1 inline-flex size-9 -translate-y-1/2 items-center justify-center rounded-md text-foreground-muted hover:bg-surface-muted hover:text-foreground"
+                  className="absolute top-1/2 right-0 inline-flex size-11 -translate-y-1/2 items-center justify-center rounded-md text-foreground-muted hover:bg-surface-muted hover:text-foreground"
                 >
                   <X aria-hidden="true" className="size-4" />
                 </button>
@@ -479,7 +479,7 @@ export function MachineHistoryTimeline({
                         : initialFilter.tekrar,
                   })
                 }
-                className="flex min-h-11 w-full rounded-lg border border-input bg-surface px-3 py-2 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-60"
+                className="flex min-h-11 w-full rounded-lg border border-input bg-surface px-3 py-2 text-base text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-60 sm:text-sm"
               >
                 {MACHINE_HISTORY_EVENT_TYPES.map((typeKey) => (
                   <option key={typeKey} value={typeKey}>
@@ -505,7 +505,7 @@ export function MachineHistoryTimeline({
                     kategori: event.target.value as FaultCategory | "",
                   })
                 }
-                className="flex min-h-11 w-full rounded-lg border border-input bg-surface px-3 py-2 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-60"
+                className="flex min-h-11 w-full rounded-lg border border-input bg-surface px-3 py-2 text-base text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-60 sm:text-sm"
               >
                 <option value="">Tüm kategoriler</option>
                 {FAULT_CATEGORY_LIST.map((category) => (
@@ -532,7 +532,7 @@ export function MachineHistoryTimeline({
                     donem: event.target.value as MachineHistoryPeriodFilter,
                   })
                 }
-                className="flex min-h-11 w-full rounded-lg border border-input bg-surface px-3 py-2 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-60"
+                className="flex min-h-11 w-full rounded-lg border border-input bg-surface px-3 py-2 text-base text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-60 sm:text-sm"
               >
                 {MACHINE_HISTORY_PERIODS.map((periodKey) => (
                   <option key={periodKey} value={periodKey}>
@@ -743,7 +743,7 @@ export function MachineHistoryTimeline({
 
                               <Link
                                 href={`/panel/arizalar/${item.faultId}`}
-                                className="inline-flex min-h-9 items-center gap-1 font-semibold text-primary hover:underline"
+                                className="inline-flex min-h-11 items-center gap-1 font-semibold text-primary hover:underline"
                               >
                                 <span>Arıza Detayı</span>
                                 <ArrowRight aria-hidden="true" className="size-3.5" />
@@ -855,7 +855,7 @@ export function MachineHistoryTimeline({
                             {item.faultId ? (
                               <Link
                                 href={`/panel/arizalar/${item.faultId}`}
-                                className="inline-flex min-h-9 items-center gap-1 font-semibold text-primary hover:underline"
+                                className="inline-flex min-h-11 items-center gap-1 font-semibold text-primary hover:underline"
                               >
                                 <span>İlgili Arıza</span>
                                 <ArrowRight aria-hidden="true" className="size-3.5" />

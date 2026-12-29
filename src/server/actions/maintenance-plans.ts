@@ -13,7 +13,7 @@ import {
 import { AuthorizationError } from "@/server/authorization";
 import { invalidateAdminDashboardCache } from "@/server/dashboard-cache";
 import { db } from "@/server/db";
-import { checkRateLimit } from "@/server/rate-limit";
+import { checkPersistentRateLimit } from "@/server/rate-limit";
 import { assertRoleWithTenantDb } from "@/server/tenant-db";
 
 export type MaintenancePlanFormActionState = {
@@ -66,7 +66,7 @@ export async function createMaintenancePlanAction(
     return { status: "error", message: "Oturum doğrulanamadı. Lütfen tekrar giriş yapın." };
   }
 
-  const rateCheck = checkRateLimit(
+  const rateCheck = await checkPersistentRateLimit(
     `maint-plan-write:${session.user.organizationId}:${session.user.id}`,
     { max: 60, windowMs: 15 * 60 * 1000 }
   );
@@ -161,7 +161,7 @@ export async function updateMaintenancePlanAction(
     return { status: "error", message: "Geçersiz bakım planı kimliği." };
   }
 
-  const rateCheck = checkRateLimit(
+  const rateCheck = await checkPersistentRateLimit(
     `maint-plan-write:${session.user.organizationId}:${session.user.id}`,
     { max: 60, windowMs: 15 * 60 * 1000 }
   );
@@ -267,7 +267,7 @@ export async function toggleMaintenancePlanActiveAction(
     return { status: "error", message: "Geçersiz bakım planı kimliği." };
   }
 
-  const rateCheck = checkRateLimit(
+  const rateCheck = await checkPersistentRateLimit(
     `maint-plan-write:${session.user.organizationId}:${session.user.id}`,
     { max: 60, windowMs: 15 * 60 * 1000 }
   );
@@ -328,7 +328,7 @@ export async function completeMaintenancePlanAction(
     return { status: "error", message: "Oturum doğrulanamadı. Lütfen tekrar giriş yapın." };
   }
 
-  const rateCheck = checkRateLimit(
+  const rateCheck = await checkPersistentRateLimit(
     `maint-plan-complete:${session.user.organizationId}:${session.user.id}`,
     { max: 40, windowMs: 15 * 60 * 1000 }
   );

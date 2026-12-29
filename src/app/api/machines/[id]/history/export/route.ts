@@ -15,7 +15,7 @@ import {
   getMachineHistoryRowsForCsv,
   type SerializedTimelineItem,
 } from "@/server/machine-history";
-import { checkRateLimit } from "@/server/rate-limit";
+import { checkPersistentRateLimit } from "@/server/rate-limit";
 import { assertRoleWithTenantDb } from "@/server/tenant-db";
 
 type RouteContext = {
@@ -151,7 +151,7 @@ export async function GET(request: NextRequest, context: RouteContext) {
     );
   }
 
-  const rateCheck = checkRateLimit(
+  const rateCheck = await checkPersistentRateLimit(
     `machine-history-csv:${session.user.organizationId}:${session.user.id}`,
     {
       max: 20,

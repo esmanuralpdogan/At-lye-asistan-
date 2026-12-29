@@ -59,6 +59,7 @@ export async function registerAction(
   formData: FormData
 ): Promise<AuthActionState> {
   const rawValues = {
+    accountType: getStringField(formData, "accountType") || "ADMIN",
     organizationName: getStringField(formData, "organizationName"),
     sector: getStringField(formData, "sector"),
     fullName: getStringField(formData, "fullName"),
@@ -95,7 +96,9 @@ export async function registerAction(
     };
   }
 
-  const { organizationName, sector, fullName, email, password } = parsed.data;
+  const { accountType, organizationName, sector, fullName, email, password } = parsed.data;
+  const createdRole =
+    accountType === "TECHNICIAN" ? UserRole.TECHNICIAN : UserRole.ADMIN;
 
   try {
     const existingUser = await db.user.findUnique({
@@ -132,7 +135,7 @@ export async function registerAction(
           organizationId: organization.id,
           fullName,
           email,
-          role: UserRole.ADMIN,
+          role: createdRole,
           isActive: true,
           emailVerified: false,
         },
@@ -161,7 +164,7 @@ export async function registerAction(
     };
   }
 
-  redirect("/panel");
+  redirect(createdRole === UserRole.TECHNICIAN ? "/panel/islerim" : "/panel");
 }
 
 export async function loginAction(

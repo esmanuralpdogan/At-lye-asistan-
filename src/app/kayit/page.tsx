@@ -2,28 +2,38 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { UserRole } from "@/generated/prisma/enums";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { RegisterForm } from "@/components/auth/register-form";
 import { getServerSession } from "@/server/session";
 
 export const metadata: Metadata = {
-  title: "İşletme Kaydı",
-  description: "İşletmeniz ve yönetici hesabınız için yeni bir Atölye Asistanı hesabı oluşturun.",
+  title: "Hesap Oluştur",
+  description:
+    "İşletme yöneticisi veya teknisyen hesabı oluşturarak Atölye Asistanı'nı hemen kullanmaya başlayın.",
 };
 
-async function RegisterContent() {
+type RegisterPageProps = {
+  searchParams: Promise<{ rol?: string }>;
+};
+
+async function RegisterContent({ searchParams }: RegisterPageProps) {
   const session = await getServerSession();
   if (session) {
-    redirect("/panel");
+    redirect(session.user.role === UserRole.TECHNICIAN ? "/panel/islerim" : "/panel");
   }
-  return <RegisterForm />;
+
+  const params = await searchParams;
+  const initialTab = params.rol === "teknisyen" ? "TECHNICIAN" : "ADMIN";
+
+  return <RegisterForm initialTab={initialTab} />;
 }
 
-export default function RegisterPage() {
+export default function RegisterPage({ searchParams }: RegisterPageProps) {
   return (
     <AuthShell
-      title="İşletme hesabı oluşturun"
-      description="İşletmenizi kaydedin ve ilk yönetici hesabınızla hemen kullanmaya başlayın."
+      title="Hesap oluşturun"
+      description="İşletme yöneticisi veya teknisyen hesabı açarak makine arızalarını ve bakım süreçlerini takip etmeye başlayın."
       footer={
         <p>
           Zaten hesabınız var mı?{" "}
@@ -34,7 +44,7 @@ export default function RegisterPage() {
       }
     >
       <Suspense fallback={<p className="text-sm text-foreground-muted">Yükleniyor...</p>}>
-        <RegisterContent />
+        <RegisterContent searchParams={searchParams} />
       </Suspense>
     </AuthShell>
   );

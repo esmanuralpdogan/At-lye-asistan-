@@ -3,6 +3,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { hashPassword } from "better-auth/crypto";
+import { UserRole } from "@/generated/prisma/enums";
 import { acceptInvitationSchema } from "@/lib/validation/users";
 import type { AuthActionState } from "@/server/actions/auth";
 import { auth } from "@/server/auth";
@@ -24,6 +25,7 @@ export async function acceptInvitationAction(
   formData: FormData
 ): Promise<AuthActionState> {
   const rawValues = {
+    token: getStringField(formData, "token"),
     fullName: getStringField(formData, "fullName"),
     phone: getStringField(formData, "phone"),
   };
@@ -44,7 +46,7 @@ export async function acceptInvitationAction(
   }
 
   const parsed = acceptInvitationSchema.safeParse({
-    token: getStringField(formData, "token"),
+    token: rawValues.token,
     fullName: rawValues.fullName,
     phone: rawValues.phone,
     password: getStringField(formData, "password"),
@@ -62,6 +64,8 @@ export async function acceptInvitationAction(
 
   const { token, fullName, phone, password } = parsed.data;
   const tokenHash = hashInvitationToken(token);
+
+  let acceptedRole: UserRole = UserRole.OPERATOR;
 
   try {
     const invitation = await db.invitation.findUnique({
@@ -113,6 +117,8 @@ export async function acceptInvitationAction(
         values: rawValues,
       };
     }
+
+    acceptedRole = invitation.role;
 
     const existingUser = await db.user.findUnique({
       where: { email: invitation.email },
@@ -195,5 +201,5 @@ export async function acceptInvitationAction(
     };
   }
 
-  redirect("/panel");
+  redirect(acceptedRole === UserRole.TECHNICIAN ? "/panel/islerim" : "/panel");
 }

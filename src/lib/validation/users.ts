@@ -22,13 +22,37 @@ export const revokeInvitationSchema = z.object({
     .max(64, { error: "Davet kimliği geçersiz." }),
 });
 
+/**
+ * Kullanıcı davet bağlantısının tamamını (`https://.../davet/<token>`) ya da
+ * doğrudan ham davet kodunu yapıştırırsa güvenli şekilde ham token'ı ayıklar.
+ */
+export function extractInvitationToken(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return "";
+  }
+  const match = trimmed.match(/\/davet\/([^/?#\s]+)/i);
+  if (match?.[1]) {
+    try {
+      return decodeURIComponent(match[1]).trim();
+    } catch {
+      return match[1].trim();
+    }
+  }
+  return trimmed;
+}
+
 export const acceptInvitationSchema = z
   .object({
     token: z
       .string({ error: "Davet bağlantısı geçersiz." })
-      .trim()
-      .min(20, { error: "Davet bağlantısı geçersiz veya eksik." })
-      .max(256, { error: "Davet bağlantısı geçersiz." }),
+      .transform(extractInvitationToken)
+      .pipe(
+        z
+          .string()
+          .min(20, { error: "Davet bağlantısı veya kodu geçersiz ya da eksik." })
+          .max(256, { error: "Davet bağlantısı veya kodu geçersiz." })
+      ),
     fullName: z
       .string({ error: "Ad soyad gereklidir." })
       .trim()

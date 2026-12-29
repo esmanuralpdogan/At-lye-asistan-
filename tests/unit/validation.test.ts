@@ -40,6 +40,7 @@ import { isStrongQrToken, qrTokenSchema } from "@/lib/validation/qr";
 import {
   acceptInvitationSchema,
   createInvitationSchema,
+  extractInvitationToken,
 } from "@/lib/validation/users";
 
 describe("Kimlik doğrulama Zod şemaları ve açık yönlendirme (Open Redirect) koruması", () => {
@@ -55,7 +56,38 @@ describe("Kimlik doğrulama Zod şemaları ve açık yönlendirme (Open Redirect
     expect(valid.success).toBe(true);
     if (valid.success) {
       expect(valid.data.email).toBe("yonetici@bartinmetal.demo");
+      expect(valid.data.accountType).toBe("ADMIN");
     }
+
+    const techValid = registerSchema.safeParse({
+      accountType: "TECHNICIAN",
+      organizationName: "Kaya Bakım Servisi",
+      fullName: "Mustafa Kaya",
+      email: "mustafa@kaya.com",
+      password: "GucluParola123",
+      confirmPassword: "GucluParola123",
+    });
+    expect(techValid.success).toBe(true);
+    if (techValid.success) {
+      expect(techValid.data.accountType).toBe("TECHNICIAN");
+    }
+
+    const invalidType = registerSchema.safeParse({
+      accountType: "SUPERADMIN",
+      organizationName: "Test",
+      fullName: "Test Kullanıcı",
+      email: "test@ornek.com",
+      password: "GucluParola123",
+      confirmPassword: "GucluParola123",
+    });
+    expect(invalidType.success).toBe(false);
+
+    expect(
+      extractInvitationToken(
+        "https://atolye-asistani-kappa.vercel.app/davet/abc12345678901234567890"
+      )
+    ).toBe("abc12345678901234567890");
+    expect(extractInvitationToken("abc12345678901234567890")).toBe("abc12345678901234567890");
 
     const weakPass = registerSchema.safeParse({
       organizationName: "Test",

@@ -55,9 +55,16 @@ export default function LoginPage({ searchParams }: LoginPageProps) {
       description="Makine arızalarını ve bakım süreçlerini takip etmek için e-posta adresiniz ve parolanızla devam edin."
       footer={
         <p>
-          Henüz işletme hesabınız yok mu?{" "}
+          Hesabınız yok mu?{" "}
           <Link href="/kayit" className="font-semibold text-primary hover:underline">
-            Kayıt olun
+            İşletme
+          </Link>{" "}
+          veya{" "}
+          <Link
+            href="/kayit?rol=teknisyen"
+            className="font-semibold text-primary hover:underline"
+          >
+            teknisyen hesabı oluşturun
           </Link>
         </p>
       }

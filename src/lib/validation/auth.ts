@@ -17,8 +17,13 @@ export const passwordRules = z
   .regex(/[A-Za-zÇĞİÖŞÜçğıöşü]/, { error: "Parola en az bir harf içermelidir." })
   .regex(/[0-9]/, { error: "Parola en az bir rakam içermelidir." });
 
+export const registrationAccountTypeSchema = z.enum(["ADMIN", "TECHNICIAN"], {
+  error: "Geçerli bir hesap türü seçin.",
+});
+
 export const registerSchema = z
   .object({
+    accountType: registrationAccountTypeSchema.optional().default("ADMIN"),
     organizationName: z
       .string({ error: "İşletme adı gereklidir." })
       .trim()

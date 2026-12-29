@@ -165,3 +165,19 @@ Canlı yayın doğrulandıktan sonra:
 1. `README.md` içindeki **Canlı Sunucu (Demo) URL** satırına canlı HTTPS adresini yazın.
 2. `PROJE_MAKALESI.md` kapak bilgilerine canlı demo adresini ekleyin.
 3. `yol-haritasi/faz-17.md` ve `YOL_HARITASI.md` içindeki kalan canlı yayın kutularını `[x]` olarak işaretleyip `chore: canli dagitim` ile commit edin.
+
+---
+
+## Canlı Yayın Doğrulama Raporu (Ölçülen Sonuçlar)
+
+- **Canlı Adres:** `https://atolye-asistani-kappa.vercel.app` (Vercel `fra1` Frankfurt + Neon PostgreSQL 17, otomatik HTTPS/SSL)
+- **Otomatik Smoke Test (`npm run smoke-test`):** **10/10 geçti** (`/api/health` HTTP 200 + `database: "ok"` + `storageDriver: "database"`, HTTP `308 → HTTPS`, HSTS `max-age=31536000; includeSubDomains`, CSP, `X-Frame-Options: DENY`, `nosniff`, `Permissions-Policy`, özel 404, `/tasarim-sistemi` 404, yetkisiz cron `GET`/`POST` 401, yetkisiz medya 401).
+- **Canlı Sıkıştırma ve Önbellek:** `content-encoding: br` (Brotli) ve `/_next/static/*` için `public,max-age=31536000,immutable`.
+- **Canlı Mobil Lighthouse (`https://atolye-asistani-kappa.vercel.app`):**
+  - **Performans:** **92 / 100** (`FCP: 0.9 s`, `LCP: 0.9 s`, `CLS: 0`)
+  - **Erişilebilirlik:** **100 / 100**
+  - **En İyi Uygulamalar:** **100 / 100**
+  - **SEO:** **100 / 100**
+- **Canlı Uçtan Uca Akış (Playwright — gerçek HTTPS ortamı):**
+  - Demo işletme (**Bartın Metal İşleme Atölyesi**), 3 makine (`CNC-01`, `PRES-02`, `KMP-03`), canlı QR API (`image/svg+xml`) ve mobil QR okutma (`/m/<token>`), gerçek fotoğraf yükleme (`sharp` → WebP → Neon PostgreSQL `binary_data` → `/api/fault-media/[id]` HTTP 200 `image/webp`), tam teknisyen çözüm/bakım kaydı/kapatma akışı, 2 periyodik bakım planı ve Yönetici Paneli grafikleri **0 konsol hatası, 0 sayfa hatası, 0 HTTP 500** ile doğrulandı.
+  - `360px`, `768px` ve `1280px` genişliklerde açık ve koyu temada yatay taşma yok (`overflow=false`).

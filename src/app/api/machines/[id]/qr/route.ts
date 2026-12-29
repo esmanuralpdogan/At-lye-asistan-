@@ -97,7 +97,7 @@ export async function GET(request: NextRequest, context: RouteContext) {
       ETag: etag,
       Vary: "Cookie, Host",
       "X-Content-Type-Options": "nosniff",
-      "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'",
+      "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox",
     });
 
     if (query.download) {

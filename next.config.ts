@@ -2,7 +2,9 @@ import type { NextConfig } from "next";
 
 const isProduction = process.env.NODE_ENV === "production";
 const isHttpsDeployment =
-  isProduction && (process.env.APP_URL ?? "").trim().startsWith("https://");
+  isProduction &&
+  (process.env.VERCEL === "1" ||
+    (process.env.APP_URL ?? "").trim().startsWith("https://"));
 
 const contentSecurityPolicy = [
   "default-src 'self'",

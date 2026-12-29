@@ -58,8 +58,8 @@ server {
         return 301 https://ALANADINIZ.COM$request_uri;
     }
 
-    # Maksimum 3 x 5 MB fotoğraf + form verisi sınırı
-    client_max_body_size 16m;
+    # Maksimum 5 x 5 MB fotoğraf + form verisi sınırı
+    client_max_body_size 27m;
 
     # Sıkıştırma (gzip; sunucuda libnginx-mod-http-brotli varsa brotli de açılabilir)
     gzip on;

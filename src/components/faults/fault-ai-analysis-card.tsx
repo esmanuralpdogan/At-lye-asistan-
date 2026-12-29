@@ -731,7 +731,7 @@ export function FaultAiAnalysisCard({
             <Button
               type="button"
               onClick={handleTriggerAnalysis}
-              disabled={isTriggering || data.quota.remaining <= 0}
+              disabled={isTriggering || !data.isConfigured || data.quota.remaining <= 0}
               className="w-full shrink-0 sm:w-auto"
             >
               {isTriggering ? (

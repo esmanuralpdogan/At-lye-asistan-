@@ -76,20 +76,25 @@ export function NotificationCenter({ result, query }: NotificationCenterProps) {
     if (notification.isRead) return;
     setPendingId(notification.id);
     startTransition(async () => {
-      const res = await markNotificationReadAction(notification.id);
-      setPendingId(null);
-      if (res.status === "success") {
-        toast.success(res.message);
-        router.refresh();
-      } else {
-        toast.error(res.message);
+      try {
+        const res = await markNotificationReadAction(notification.id);
+        setPendingId(null);
+        if (res.status === "success") {
+          toast.success(res.message);
+          router.refresh();
+        } else {
+          toast.error(res.message);
+        }
+      } catch {
+        setPendingId(null);
+        toast.error("Bağlantı kurulamadı. Lütfen internetinizi kontrol edip tekrar deneyin.");
       }
     });
   };
 
   const handleOpenNotification = (notification: SerializedNotification) => {
     if (!notification.isRead) {
-      void markNotificationReadAction(notification.id);
+      void markNotificationReadAction(notification.id).catch(() => {});
     }
     router.push(notification.targetHref);
   };
@@ -97,12 +102,16 @@ export function NotificationCenter({ result, query }: NotificationCenterProps) {
   const handleMarkAll = () => {
     if (result.unreadCount === 0) return;
     startTransition(async () => {
-      const res = await markAllNotificationsReadAction();
-      if (res.status === "success") {
-        toast.success(res.message);
-        router.refresh();
-      } else {
-        toast.error(res.message);
+      try {
+        const res = await markAllNotificationsReadAction();
+        if (res.status === "success") {
+          toast.success(res.message);
+          router.refresh();
+        } else {
+          toast.error(res.message);
+        }
+      } catch {
+        toast.error("Bağlantı kurulamadı. Lütfen internetinizi kontrol edip tekrar deneyin.");
       }
     });
   };
@@ -118,11 +127,12 @@ export function NotificationCenter({ result, query }: NotificationCenterProps) {
                 <button
                   key={opt.value}
                   type="button"
+                  aria-pressed={active}
                   onClick={() =>
                     navigateWithParams({ durum: opt.value, sayfa: undefined })
                   }
                   className={cn(
-                    "min-h-10 rounded-md px-3 text-sm font-semibold transition-colors",
+                    "min-h-11 rounded-md px-3 text-sm font-semibold transition-colors",
                     active
                       ? "bg-surface text-primary shadow-2xs"
                       : "text-foreground-muted hover:text-foreground"
@@ -146,7 +156,7 @@ export function NotificationCenter({ result, query }: NotificationCenterProps) {
                 sayfa: undefined,
               })
             }
-            className="min-h-11 rounded-lg border border-input bg-surface px-3 py-2 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40"
+            className="min-h-11 rounded-lg border border-input bg-surface px-3 py-2 text-base text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40 sm:text-sm"
           >
             {CATEGORY_FILTER_OPTIONS.map((opt) => (
               <option key={opt.value} value={opt.value}>
@@ -274,7 +284,7 @@ export function NotificationCenter({ result, query }: NotificationCenterProps) {
       {result.totalPages > 1 ? (
         <nav
           aria-label="Bildirimler sayfalama"
-          className="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface px-4 py-3"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface px-4 py-3"
         >
           <p className="text-xs text-foreground-muted sm:text-sm">
             Toplam <strong className="text-foreground">{result.totalCount}</strong>{" "}

@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { Suspense, type ReactNode } from "react";
+import { sanitizeRedirectPath } from "@/lib/validation/auth";
 
 export const metadata: Metadata = {
   robots: {
@@ -68,7 +70,11 @@ function PanelShellSkeleton() {
 }
 
 async function AuthenticatedPanelShell({ children }: { children: ReactNode }) {
-  const { session } = await requireTenantSession("/panel");
+  const requestHeaders = await headers();
+  const nextPath = sanitizeRedirectPath(
+    requestHeaders.get("x-atolye-next-path") ?? "/panel"
+  );
+  const { session } = await requireTenantSession(nextPath);
 
   return (
     <AppShell

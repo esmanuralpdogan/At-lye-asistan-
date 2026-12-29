@@ -84,7 +84,11 @@ export function MaintenancePlanList({
   const navigateWithParams = (updates: Record<string, string | undefined>) => {
     const next = new URLSearchParams(searchParams.toString());
     for (const [key, value] of Object.entries(updates)) {
-      if (!value || value === "all" || value === "1") {
+      if (
+        !value ||
+        (key === "durum" && value === "all") ||
+        (key === "sayfa" && value === "1")
+      ) {
         next.delete(key);
       } else {
         next.set(key, value);
@@ -108,13 +112,17 @@ export function MaintenancePlanList({
     const nextActive = !plan.isActive;
 
     startTransition(async () => {
-      const res = await toggleMaintenancePlanActiveAction(plan.id, nextActive);
-      if (res.status === "success") {
-        toast.success(res.message);
-        setToggleTarget(null);
-        router.refresh();
-      } else {
-        toast.error(res.message);
+      try {
+        const res = await toggleMaintenancePlanActiveAction(plan.id, nextActive);
+        if (res.status === "success") {
+          toast.success(res.message);
+          setToggleTarget(null);
+          router.refresh();
+        } else {
+          toast.error(res.message);
+        }
+      } catch {
+        toast.error("Bağlantı kurulamadı. Lütfen internetinizi kontrol edip tekrar deneyin.");
       }
     });
   };
@@ -431,7 +439,7 @@ export function MaintenancePlanList({
       {result.totalPages > 1 ? (
         <nav
           aria-label="Bakım planları sayfalama"
-          className="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface px-4 py-3"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface px-4 py-3"
         >
           <p className="text-xs text-foreground-muted sm:text-sm">
             Toplam <strong className="text-foreground">{result.totalCount}</strong> plan ·

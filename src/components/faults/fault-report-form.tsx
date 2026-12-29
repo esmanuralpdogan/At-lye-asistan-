@@ -1255,8 +1255,8 @@ export function FaultReportForm({
         </div>
 
         <p className="text-xs leading-5 text-foreground-muted">
-          JPG, PNG veya WebP · En fazla 5 MB · Fotoğraflar yüklenmeden önce otomatik küçültülür ve
-          konum (EXIF) bilgisi sunucuda temizlenir.
+          JPG veya PNG · En fazla 5 MB · Fotoğraflar hızlı yükleme için otomatik küçültülür ve
+          konum bilgisi otomatik olarak gizlenir.
         </p>
 
         {isCompressingPhotos ? (
@@ -1298,7 +1298,7 @@ export function FaultReportForm({
                     onClick={() => handleRemovePhoto(photo.id)}
                     disabled={isSubmitting}
                     aria-label={`${index + 1}. fotoğrafı kaldır`}
-                    className="absolute top-1.5 right-1.5 inline-flex size-11 items-center justify-center rounded-lg bg-surface/90 text-status-danger shadow-sm backdrop-blur-xs transition-colors hover:bg-status-danger hover:text-destructive-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                    className="absolute top-1.5 right-1.5 inline-flex size-11 items-center justify-center rounded-lg bg-surface/90 text-status-danger shadow-sm backdrop-blur-xs transition-colors hover:bg-destructive hover:text-destructive-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
                   >
                     <Trash2 aria-hidden="true" className="size-4" />
                   </button>

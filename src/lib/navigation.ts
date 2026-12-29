@@ -42,6 +42,7 @@ export const APP_NAV_ITEMS: ReadonlyArray<NavItem> = [
     shortLabel: "Yönetim",
     icon: "analytics",
     roles: [UserRole.ADMIN],
+    hideOnMobileNav: true,
   },
   {
     href: "/panel/makineler",
@@ -74,14 +75,19 @@ export const APP_NAV_ITEMS: ReadonlyArray<NavItem> = [
     shortLabel: "Ekip",
     icon: "users",
     roles: [UserRole.ADMIN],
-  },
-  {
-    href: "/tasarim-sistemi",
-    label: "Tasarım Sistemi",
-    shortLabel: "Tasarım",
-    icon: "palette",
     hideOnMobileNav: true,
   },
+  ...(process.env.NODE_ENV !== "production"
+    ? [
+        {
+          href: "/tasarim-sistemi",
+          label: "Tasarım Sistemi",
+          shortLabel: "Tasarım",
+          icon: "palette" as const,
+          hideOnMobileNav: true,
+        },
+      ]
+    : []),
 ];
 
 export function getNavItemsForRole(role: UserRole): NavItem[] {

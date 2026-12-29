@@ -70,13 +70,17 @@ export function MachineQrCard({
 
   function handleRotateQrToken() {
     startRotateTransition(async () => {
-      const result = await regenerateMachineQrTokenAction(machineId);
-      if (result.status === "success") {
-        toast.success(result.message);
-        setRotateOpen(false);
-        router.refresh();
-      } else {
-        toast.error(result.message);
+      try {
+        const result = await regenerateMachineQrTokenAction(machineId);
+        if (result.status === "success") {
+          toast.success(result.message);
+          setRotateOpen(false);
+          router.refresh();
+        } else {
+          toast.error(result.message);
+        }
+      } catch {
+        toast.error("Bağlantı kurulamadı. Lütfen internetinizi kontrol edip tekrar deneyin.");
       }
     });
   }

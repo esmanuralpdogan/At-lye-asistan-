@@ -46,14 +46,14 @@ export function ThemeToggle({ variant = "compact", className }: ThemeToggleProps
               onClick={() => setTheme(value)}
               aria-pressed={isActive}
               className={cn(
-                "inline-flex min-h-11 items-center justify-center gap-1.5 rounded-md px-3 py-2 text-sm font-medium transition-colors",
+                "inline-flex min-h-11 min-w-0 items-center justify-center gap-1 rounded-md px-1.5 py-2 text-xs font-medium transition-colors",
                 isActive
                   ? "bg-surface text-foreground shadow-xs ring-1 ring-border"
                   : "text-foreground-muted hover:text-foreground"
               )}
             >
-              <Icon aria-hidden="true" className="size-4 shrink-0" />
-              <span>{label}</span>
+              <Icon aria-hidden="true" className="size-3.5 shrink-0" />
+              <span className="truncate">{label}</span>
             </button>
           );
         })}

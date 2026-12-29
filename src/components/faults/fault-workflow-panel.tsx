@@ -80,9 +80,9 @@ export function FaultWorkflowPanel({
   technicians,
 }: FaultWorkflowPanelProps) {
   const router = useRouter();
-  const [selectedAssigneeId, setSelectedAssigneeId] = useState<string>(
-    assignedTo?.id ?? ""
-  );
+  const [draftAssigneeId, setDraftAssigneeId] = useState<string | null>(null);
+  const selectedAssigneeId = draftAssigneeId ?? assignedTo?.id ?? "";
+  const setSelectedAssigneeId = (value: string) => setDraftAssigneeId(value);
   const [statusNote, setStatusNote] = useState("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isCloseDialogOpen, setIsCloseDialogOpen] = useState(false);
@@ -101,42 +101,55 @@ export function FaultWorkflowPanel({
   function handleSaveAssignment(nextAssigneeId: string | null) {
     setErrorMessage(null);
     startAssignTransition(async () => {
-      const result = await assignFaultTechnicianAction({
-        faultId,
-        assigneeId: nextAssigneeId,
-      });
+      try {
+        const result = await assignFaultTechnicianAction({
+          faultId,
+          assigneeId: nextAssigneeId,
+        });
 
-      if (result.status === "error") {
-        setErrorMessage(result.message);
-        toast.error(result.message);
-        return;
+        if (result.status === "error") {
+          setErrorMessage(result.message);
+          toast.error(result.message);
+          return;
+        }
+
+        setDraftAssigneeId(null);
+        toast.success(result.message);
+        router.refresh();
+      } catch {
+        const msg = "Bağlantı kurulamadı. Lütfen internetinizi kontrol edip tekrar deneyin.";
+        setErrorMessage(msg);
+        toast.error(msg);
       }
-
-      setSelectedAssigneeId(nextAssigneeId ?? "");
-      toast.success(result.message);
-      router.refresh();
     });
   }
 
   function executeStatusTransition(targetStatus: FaultStatus) {
     setErrorMessage(null);
     startStatusTransition(async () => {
-      const result = await updateFaultStatusAction({
-        faultId,
-        targetStatus,
-        note: statusNote.trim() || undefined,
-      });
+      try {
+        const result = await updateFaultStatusAction({
+          faultId,
+          targetStatus,
+          note: statusNote.trim() || undefined,
+        });
 
-      if (result.status === "error") {
-        setErrorMessage(result.message);
-        toast.error(result.message);
-        return;
+        if (result.status === "error") {
+          setErrorMessage(result.message);
+          toast.error(result.message);
+          return;
+        }
+
+        setStatusNote("");
+        setDraftAssigneeId(null);
+        setIsCloseDialogOpen(false);
+        toast.success(result.message);
+        router.refresh();
+      } catch {
+        const msg = "Bağlantı kurulamadı. Lütfen internetinizi kontrol edip tekrar deneyin.";
+        setErrorMessage(msg);
+        toast.error(msg);
       }
-
-      setStatusNote("");
-      setIsCloseDialogOpen(false);
-      toast.success(result.message);
-      router.refresh();
     });
   }
 

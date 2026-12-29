@@ -224,7 +224,7 @@ export function NotificationBell({
           {unreadCount > 0 ? (
             <span
               aria-hidden="true"
-              className="absolute top-1 right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-status-danger px-1 text-[11px] leading-none font-bold text-destructive-foreground shadow-xs ring-2 ring-surface"
+              className="absolute top-1 right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive px-1 text-[11px] leading-none font-bold text-destructive-foreground shadow-xs ring-2 ring-surface"
             >
               {badgeText}
             </span>
@@ -255,7 +255,7 @@ export function NotificationBell({
                 type="button"
                 disabled={isPending}
                 onClick={handleMarkAllRead}
-                className="inline-flex min-h-9 items-center gap-1 rounded-md px-2 text-xs font-semibold text-primary hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                className="inline-flex min-h-11 items-center gap-1 rounded-md px-2 text-xs font-semibold text-primary hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
               >
                 <CheckCheck aria-hidden="true" className="size-3.5" />
                 <span>Tümünü okundu yap</span>
@@ -335,7 +335,7 @@ export function NotificationBell({
                       }}
                       aria-label="Okundu olarak işaretle"
                       title="Okundu olarak işaretle"
-                      className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg text-foreground-muted hover:bg-surface hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
+                      className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-foreground-muted hover:bg-surface hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       <Check aria-hidden="true" className="size-4" />
                     </button>
@@ -349,14 +349,14 @@ export function NotificationBell({
             <Link
               href="/panel/bildirimler"
               onClick={() => setOpen(false)}
-              className="inline-flex min-h-10 items-center rounded-lg px-2.5 text-xs font-semibold text-primary hover:bg-primary/10"
+              className="inline-flex min-h-11 items-center rounded-lg px-2.5 text-xs font-semibold text-primary hover:bg-primary/10"
             >
               Tüm Bildirimler
             </Link>
             <Link
               href="/panel/bildirimler#tercihler"
               onClick={() => setOpen(false)}
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold text-foreground-muted hover:bg-surface hover:text-foreground"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold text-foreground-muted hover:bg-surface hover:text-foreground"
             >
               <Settings2 aria-hidden="true" className="size-3.5" />
               <span>Tercihler</span>

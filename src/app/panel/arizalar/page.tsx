@@ -223,7 +223,7 @@ async function FaultsPageContent({ searchParams }: FaultsPageProps) {
               id="fault-status-filter"
               name="durum"
               defaultValue={query.durum ?? ""}
-              className="flex min-h-11 w-full rounded-lg border border-input bg-surface px-3 py-2 text-sm text-foreground shadow-2xs outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40"
+              className="flex min-h-11 w-full rounded-lg border border-input bg-surface px-3 py-2 text-base text-foreground shadow-2xs outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40 sm:text-sm"
             >
               <option value="">Tüm durumlar</option>
               {FAULT_STATUS_LIST.map((status) => (
@@ -242,7 +242,7 @@ async function FaultsPageContent({ searchParams }: FaultsPageProps) {
               id="fault-priority-filter"
               name="aciliyet"
               defaultValue={query.aciliyet ?? ""}
-              className="flex min-h-11 w-full rounded-lg border border-input bg-surface px-3 py-2 text-sm text-foreground shadow-2xs outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40"
+              className="flex min-h-11 w-full rounded-lg border border-input bg-surface px-3 py-2 text-base text-foreground shadow-2xs outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40 sm:text-sm"
             >
               <option value="">Tüm aciliyetler</option>
               {FAULT_PRIORITY_LIST.map((priority) => (
@@ -262,7 +262,7 @@ async function FaultsPageContent({ searchParams }: FaultsPageProps) {
                 id="fault-assignment-filter"
                 name="atama"
                 defaultValue={query.atama ?? ""}
-                className="flex min-h-11 w-full rounded-lg border border-input bg-surface px-3 py-2 text-sm text-foreground shadow-2xs outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40"
+                className="flex min-h-11 w-full rounded-lg border border-input bg-surface px-3 py-2 text-base text-foreground shadow-2xs outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40 sm:text-sm"
               >
                 <option value="">Tüm atamalar</option>
                 <option value="bana">Bana atananlar</option>
@@ -285,7 +285,10 @@ async function FaultsPageContent({ searchParams }: FaultsPageProps) {
               Filtrelenen sonuç: <strong className="text-foreground">{data.totalFilteredCount}</strong>{" "}
               arıza
             </span>
-            <Link href="/panel/arizalar" className="font-semibold text-primary hover:underline">
+            <Link
+              href="/panel/arizalar"
+              className="inline-flex min-h-11 items-center rounded-lg px-2.5 text-sm font-semibold text-primary hover:bg-primary/10 hover:underline"
+            >
               Filtreleri Temizle
             </Link>
           </div>

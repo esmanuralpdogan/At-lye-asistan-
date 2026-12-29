@@ -30,6 +30,7 @@ import {
   type SerializedAiAnalysis,
 } from "@/server/ai-analysis";
 import { AuthorizationError } from "@/server/authorization";
+import { db } from "@/server/db";
 import { invalidateAdminDashboardCache } from "@/server/dashboard-cache";
 import { logger } from "@/server/logger";
 import { syncRecurringFaultFlagsForMachineCategory } from "@/server/machine-history";
@@ -455,26 +456,47 @@ export async function updateFaultStatusAction(rawInput: {
       estimatedCost = null;
     }
 
-    await tenantDb.fault.update({
-      where: { id: fault.id },
-      data: {
-        status: targetStatus,
-        assignedToId: nextAssignedToId,
-        resolvedAt,
-        closedAt,
-        downtimeMinutes,
-        ...(estimatedCost !== undefined ? { estimatedCost } : {}),
-        statusHistory: {
-          create: {
-            organizationId,
-            changedById: session.user.id,
-            fromStatus: fault.status,
-            toStatus: targetStatus,
-            note,
-          },
+    const transitionResult = await db.$transaction(async (tx) => {
+      const updated = await tx.fault.updateMany({
+        where: {
+          id: fault.id,
+          organizationId,
+          status: fault.status,
         },
-      },
+        data: {
+          status: targetStatus,
+          assignedToId: nextAssignedToId,
+          resolvedAt,
+          closedAt,
+          downtimeMinutes,
+          ...(estimatedCost !== undefined ? { estimatedCost } : {}),
+        },
+      });
+
+      if (updated.count !== 1) {
+        return false;
+      }
+
+      await tx.faultStatusHistory.create({
+        data: {
+          organizationId,
+          faultId: fault.id,
+          changedById: session.user.id,
+          fromStatus: fault.status,
+          toStatus: targetStatus,
+          note,
+        },
+      });
+
+      return true;
     });
+
+    if (!transitionResult) {
+      return {
+        status: "error",
+        message: "Arıza durumu başka bir kullanıcı tarafından az önce değiştirildi. Sayfayı yenileyip kontrol edin.",
+      };
+    }
 
     await syncMachineStatusAfterFaultTransition({
       tenantDb,
@@ -662,38 +684,63 @@ export async function saveFaultResolutionAction(
         orgHourlyCost: organization?.hourlyDowntimeCost,
       });
 
-      await tenantDb.fault.update({
-        where: { id: fault.id },
-        data: {
-          status: FaultStatus.RESOLVED,
-          assignedToId: fault.assignedToId ?? session.user.id,
-          resolvedAt: effectiveResolvedAt,
-          downtimeMinutes,
-          estimatedCost,
-          maintenanceLogs: {
-            create: {
-              organizationId,
-              machineId: fault.machineId,
-              performedById: session.user.id,
-              type: MaintenanceType.CORRECTIVE,
-              summary: data.summary,
-              details: data.details,
-              replacedParts: data.replacedParts,
-              durationMinutes: data.laborMinutes,
-              performedAt: effectiveResolvedAt,
-            },
+      const resolvedTransitionOk = await db.$transaction(async (tx) => {
+        const updated = await tx.fault.updateMany({
+          where: {
+            id: fault.id,
+            organizationId,
+            status: fault.status,
           },
-          statusHistory: {
-            create: {
-              organizationId,
-              changedById: session.user.id,
-              fromStatus: fault.status,
-              toStatus: FaultStatus.RESOLVED,
-              note: data.summary,
-            },
+          data: {
+            status: FaultStatus.RESOLVED,
+            assignedToId: fault.assignedToId ?? session.user.id,
+            resolvedAt: effectiveResolvedAt,
+            downtimeMinutes,
+            estimatedCost,
           },
-        },
+        });
+
+        if (updated.count !== 1) {
+          return false;
+        }
+
+        await tx.maintenanceLog.create({
+          data: {
+            organizationId,
+            machineId: fault.machineId,
+            faultId: fault.id,
+            performedById: session.user.id,
+            type: MaintenanceType.CORRECTIVE,
+            summary: data.summary,
+            details: data.details,
+            replacedParts: data.replacedParts,
+            durationMinutes: data.laborMinutes,
+            performedAt: effectiveResolvedAt,
+          },
+        });
+
+        await tx.faultStatusHistory.create({
+          data: {
+            organizationId,
+            faultId: fault.id,
+            changedById: session.user.id,
+            fromStatus: fault.status,
+            toStatus: FaultStatus.RESOLVED,
+            note: data.summary,
+          },
+        });
+
+        return true;
       });
+
+      if (!resolvedTransitionOk) {
+        return {
+          status: "error",
+          message:
+            "Arıza durumu başka bir kullanıcı tarafından az önce güncellendi. Sayfayı yenileyip tekrar deneyin.",
+          values: rawValues,
+        };
+      }
 
       await syncMachineStatusAfterFaultTransition({
         tenantDb,
@@ -895,11 +942,18 @@ export async function submitAiAnalysisFeedbackAction(rawInput: {
         where: { id: faultId },
         data: { category: existing.suggestedCategory },
       });
-      await syncRecurringFaultFlagsForMachineCategory(
-        tenantDb,
-        existing.fault.machineId,
-        existing.suggestedCategory
-      );
+      await Promise.all([
+        syncRecurringFaultFlagsForMachineCategory(
+          tenantDb,
+          existing.fault.machineId,
+          FaultCategory.OTHER
+        ),
+        syncRecurringFaultFlagsForMachineCategory(
+          tenantDb,
+          existing.fault.machineId,
+          existing.suggestedCategory
+        ),
+      ]);
     }
 
     revalidateFaultWorkflowPaths({

@@ -8,7 +8,8 @@ import {
   markAiAnalysisPending,
   runFaultAiAnalysis,
 } from "@/server/ai-analysis";
-import { checkRateLimit } from "@/server/rate-limit";
+import { isSameOriginMutationRequest } from "@/server/app-url";
+import { checkPersistentRateLimit } from "@/server/rate-limit";
 import { getServerSession } from "@/server/session";
 import { createTenantDb } from "@/server/tenant-db";
 
@@ -75,7 +76,14 @@ export async function GET(_request: NextRequest, context: RouteContext) {
  * - Kullanıcı başına günlük analiz limiti uygulanır (maliyet koruması).
  * - Analiz `after()` ile arka planda çalışır; HTTP yanıtı beklemeden 202 döner.
  */
-export async function POST(_request: NextRequest, context: RouteContext) {
+export async function POST(request: NextRequest, context: RouteContext) {
+  if (!isSameOriginMutationRequest(request)) {
+    return NextResponse.json(
+      { error: "Geçersiz istek kaynağı." },
+      { status: 403, headers: NO_STORE_HEADERS }
+    );
+  }
+
   const session = await getServerSession();
   if (!session) {
     return NextResponse.json(
@@ -127,10 +135,13 @@ export async function POST(_request: NextRequest, context: RouteContext) {
   }
 
   // Kısa süreli tekrar tıklama hız sınırı
-  const burstCheck = checkRateLimit(`ai-trigger:${organizationId}:${userId}`, {
-    max: 10,
-    windowMs: 60 * 1000,
-  });
+  const burstCheck = await checkPersistentRateLimit(
+    `ai-trigger:${organizationId}:${userId}`,
+    {
+      max: 10,
+      windowMs: 60 * 1000,
+    }
+  );
 
   if (!burstCheck.allowed) {
     return NextResponse.json(
@@ -187,15 +198,17 @@ export async function POST(_request: NextRequest, context: RouteContext) {
     );
   }
 
-  markAiAnalysisPending(organizationId, fault.id);
-
-  after(async () => {
-    await runFaultAiAnalysis({
-      organizationId,
-      faultId: fault.id,
-      requestedByUserId: userId,
+  const acquired = await markAiAnalysisPending(organizationId, fault.id);
+  if (acquired) {
+    after(async () => {
+      await runFaultAiAnalysis({
+        organizationId,
+        faultId: fault.id,
+        requestedByUserId: userId,
+        lockAlreadyAcquired: true,
+      });
     });
-  });
+  }
 
   return NextResponse.json(
     {

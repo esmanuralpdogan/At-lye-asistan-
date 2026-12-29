@@ -14,6 +14,7 @@ import type {
   Tool,
 } from "@anthropic-ai/sdk/resources/messages/messages";
 import {
+  AiAnalysisJobStatus,
   AiConfidenceLevel,
   AiFeedbackRating,
   FaultCategory,
@@ -43,11 +44,11 @@ import { createTenantDb, type TenantDb } from "@/server/tenant-db";
 
 export const DEFAULT_CLAUDE_MODEL = "claude-sonnet-5-5";
 export const DEFAULT_AI_DAILY_LIMIT = 20;
+export const DEFAULT_AI_DAILY_ORG_LIMIT = 100;
 export const AI_MAX_OUTPUT_TOKENS = 1024;
 const AI_REQUEST_TIMEOUT_MS = 25_000;
 const AI_TOTAL_IMAGE_BYTES_CAP = 4 * 1024 * 1024; // 4 MB toplam ham görsel sınırı
 const AI_JOB_STALE_MS = 3 * 60 * 1000; // 3 dakika sonra takılı kalmış iş durumunu sıfırla
-const AI_JOB_TTL_MS = 30 * 60 * 1000; // Tamamlanan/hata alan bellek kaydını 30 dk sonra temizle
 const MAX_VALIDATION_ATTEMPTS = 2;
 
 export type AiAnalysisStatus =
@@ -92,34 +93,13 @@ export type FaultAiAnalysisStateResponse = {
   isConfigured: boolean;
 };
 
-type JobTrackerEntry = {
-  status: "analyzing" | "failed" | "rate_limited";
-  updatedAt: number;
-  errorMessage: string | null;
-};
-
-type DailyCounterEntry = {
-  dayKey: string;
-  count: number;
-};
-
 const globalForAi = globalThis as unknown as {
-  aiJobTracker?: Map<string, JobTrackerEntry>;
   aiInFlightPromises?: Map<string, Promise<void>>;
-  aiDailyCounters?: Map<string, DailyCounterEntry>;
 };
 
-const jobTracker = globalForAi.aiJobTracker ?? new Map<string, JobTrackerEntry>();
 const inFlightPromises =
   globalForAi.aiInFlightPromises ?? new Map<string, Promise<void>>();
-const dailyCounters =
-  globalForAi.aiDailyCounters ?? new Map<string, DailyCounterEntry>();
-
-if (process.env.NODE_ENV !== "production") {
-  globalForAi.aiJobTracker = jobTracker;
-  globalForAi.aiInFlightPromises = inFlightPromises;
-  globalForAi.aiDailyCounters = dailyCounters;
-}
+globalForAi.aiInFlightPromises = inFlightPromises;
 
 class AiServiceError extends Error {
   readonly code:
@@ -157,6 +137,18 @@ export function getAiDailyLimitPerUser(): number {
   return Math.min(parsed, 500);
 }
 
+export function getAiDailyLimitPerOrg(): number {
+  const raw = process.env.AI_DAILY_LIMIT_PER_ORG?.trim();
+  if (!raw) {
+    return Math.max(DEFAULT_AI_DAILY_ORG_LIMIT, getAiDailyLimitPerUser() * 5);
+  }
+  const parsed = Number.parseInt(raw, 10);
+  if (!Number.isFinite(parsed) || parsed < 1) {
+    return Math.max(DEFAULT_AI_DAILY_ORG_LIMIT, getAiDailyLimitPerUser() * 5);
+  }
+  return Math.min(parsed, 5000);
+}
+
 function getIstanbulDayInfo(now = new Date()): { dayKey: string; startOfDayUtc: Date } {
   const dayKey = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Europe/Istanbul",
@@ -173,72 +165,36 @@ function getJobKey(organizationId: string, faultId: string): string {
   return `${organizationId}:${faultId}`;
 }
 
-function getDailyCounterKey(organizationId: string, userId: string): string {
-  return `${organizationId}:${userId}`;
-}
-
-function pruneJobTracker(now: number): void {
-  if (jobTracker.size < 200) {
-    return;
-  }
-  for (const [key, entry] of jobTracker.entries()) {
-    if (now - entry.updatedAt > AI_JOB_TTL_MS && !inFlightPromises.has(key)) {
-      jobTracker.delete(key);
-    }
-  }
-}
-
-function getMemoryDailyUsage(organizationId: string, userId: string, dayKey: string): number {
-  const key = getDailyCounterKey(organizationId, userId);
-  const existing = dailyCounters.get(key);
-  if (!existing || existing.dayKey !== dayKey) {
-    return 0;
-  }
-  return existing.count;
-}
-
-function incrementMemoryDailyUsage(
-  organizationId: string,
-  userId: string,
-  dayKey: string,
-  currentTotal: number
-): void {
-  const key = getDailyCounterKey(organizationId, userId);
-  dailyCounters.set(key, {
-    dayKey,
-    count: currentTotal + 1,
-  });
-
-  if (dailyCounters.size > 500) {
-    for (const [entryKey, entry] of dailyCounters.entries()) {
-      if (entry.dayKey !== dayKey) {
-        dailyCounters.delete(entryKey);
-      }
-    }
-  }
-}
-
 /**
- * Kullanıcının bugün yaptığı yapay zekâ analizi sayısını hem bellek sayacından hem de
- * veritabanındaki günlük kayıtlardan okuyarak döndürür.
+ * Kullanıcının bugün yaptığı canlı yapay zekâ analizi sayısını kalıcı
+ * `AiQuotaUsage` tablosundan (ve eski kayıtlarla uyumluluk için `requestedById` üzerinden) okur.
  */
 export async function getUserAiDailyQuota(
   tenantDb: TenantDb,
-  organizationId: string,
+  _organizationId: string,
   userId: string
 ): Promise<AiDailyQuotaInfo> {
   const limit = getAiDailyLimitPerUser();
   const { dayKey, startOfDayUtc } = getIstanbulDayInfo();
-  const memoryCount = getMemoryDailyUsage(organizationId, userId, dayKey);
 
-  const dbCount = await tenantDb.aiAnalysis.count({
-    where: {
-      createdAt: { gte: startOfDayUtc },
-      fault: { reportedById: userId },
-    },
-  });
+  const [usageRecord, liveAnalysisCount] = await Promise.all([
+    tenantDb.aiQuotaUsage.findFirst({
+      where: {
+        userId,
+        dayKey,
+      },
+      select: { count: true },
+    }),
+    tenantDb.aiAnalysis.count({
+      where: {
+        createdAt: { gte: startOfDayUtc },
+        requestedById: userId,
+        fromCache: false,
+      },
+    }),
+  ]);
 
-  const used = Math.max(memoryCount, dbCount);
+  const used = Math.max(usageRecord?.count ?? 0, liveAnalysisCount);
   return {
     limit,
     used,
@@ -246,38 +202,126 @@ export async function getUserAiDailyQuota(
   };
 }
 
-export function markAiAnalysisPending(organizationId: string, faultId: string): void {
-  const now = Date.now();
-  pruneJobTracker(now);
-  jobTracker.set(getJobKey(organizationId, faultId), {
-    status: "analyzing",
-    updatedAt: now,
-    errorMessage: null,
+/**
+ * Kullanıcı ve işletme günlük yapay zekâ kotasını veritabanında atomik olarak 1 artırır.
+ * Yarış durumlarında (concurrent serverless requests) limitin aşılmasını engeller.
+ */
+async function consumeAiDailyQuotaAtomic(
+  tenantDb: TenantDb,
+  organizationId: string,
+  userId: string
+): Promise<{ allowed: boolean; reason?: "user" | "org"; userLimit: number; orgLimit: number }> {
+  const userLimit = getAiDailyLimitPerUser();
+  const orgLimit = getAiDailyLimitPerOrg();
+  const { dayKey } = getIstanbulDayInfo();
+
+  // İşletme geneli günlük maliyet koruması
+  const orgAggregate = await tenantDb.aiQuotaUsage.aggregate({
+    where: { dayKey },
+    _sum: { count: true },
   });
+  if ((orgAggregate._sum.count ?? 0) >= orgLimit) {
+    return { allowed: false, reason: "org", userLimit, orgLimit };
+  }
+
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const existing = await tenantDb.aiQuotaUsage.findFirst({
+      where: { userId, dayKey },
+      select: { id: true, count: true },
+    });
+
+    if (!existing) {
+      try {
+        await tenantDb.aiQuotaUsage.create({
+          data: {
+            organizationId,
+            userId,
+            dayKey,
+            count: 1,
+          },
+        });
+        return { allowed: true, userLimit, orgLimit };
+      } catch (error) {
+        const isUnique =
+          typeof error === "object" &&
+          error !== null &&
+          "code" in error &&
+          (error as { code?: unknown }).code === "P2002";
+        if (isUnique) {
+          continue;
+        }
+        throw error;
+      }
+    }
+
+    if (existing.count >= userLimit) {
+      return { allowed: false, reason: "user", userLimit, orgLimit };
+    }
+
+    const updated = await tenantDb.aiQuotaUsage.updateMany({
+      where: {
+        id: existing.id,
+        count: { lt: userLimit },
+      },
+      data: {
+        count: { increment: 1 },
+      },
+    });
+
+    if (updated.count === 1) {
+      return { allowed: true, userLimit, orgLimit };
+    }
+  }
+
+  return { allowed: false, reason: "user", userLimit, orgLimit };
 }
 
-export function getAiAnalysisJobState(
+/**
+ * Arıza analiz işini veritabanında atomik olarak `ANALYZING` durumuna kilitler.
+ * Zaten başka bir sunucusuz örnek (Vercel instance) aktif olarak analiz yürütüyorsa `false` döner.
+ */
+export async function markAiAnalysisPending(
   organizationId: string,
   faultId: string
-): JobTrackerEntry | null {
-  const key = getJobKey(organizationId, faultId);
-  const entry = jobTracker.get(key);
-  if (!entry) {
-    return null;
-  }
+): Promise<boolean> {
+  const tenantDb = createTenantDb(organizationId);
+  const now = new Date();
+  const staleCutoff = new Date(now.getTime() - AI_JOB_STALE_MS);
 
-  const ageMs = Date.now() - entry.updatedAt;
-  if (entry.status === "analyzing" && !inFlightPromises.has(key) && ageMs > AI_JOB_STALE_MS) {
-    jobTracker.delete(key);
-    return null;
-  }
+  const lockResult = await tenantDb.fault.updateMany({
+    where: {
+      id: faultId,
+      aiAnalysis: { is: null },
+      OR: [
+        { aiAnalysisStatus: { not: AiAnalysisJobStatus.ANALYZING } },
+        { aiAnalysisUpdatedAt: null },
+        { aiAnalysisUpdatedAt: { lt: staleCutoff } },
+      ],
+    },
+    data: {
+      aiAnalysisStatus: AiAnalysisJobStatus.ANALYZING,
+      aiAnalysisError: null,
+      aiAnalysisUpdatedAt: now,
+    },
+  });
 
-  if (entry.status !== "analyzing" && ageMs > AI_JOB_TTL_MS) {
-    jobTracker.delete(key);
-    return null;
-  }
+  return lockResult.count === 1;
+}
 
-  return entry;
+async function persistAiJobTerminalState(
+  tenantDb: TenantDb,
+  faultId: string,
+  status: AiAnalysisJobStatus,
+  errorMessage: string | null
+): Promise<void> {
+  await tenantDb.fault.updateMany({
+    where: { id: faultId },
+    data: {
+      aiAnalysisStatus: status,
+      aiAnalysisError: errorMessage,
+      aiAnalysisUpdatedAt: new Date(),
+    },
+  });
 }
 
 type RawAiAnalysisRecord = {
@@ -377,15 +421,22 @@ export async function getFaultAiAnalysisState(
   faultId: string,
   userId: string
 ): Promise<FaultAiAnalysisStateResponse> {
-  const [analysis, quota] = await Promise.all([
+  const [analysis, faultJob, quota] = await Promise.all([
     getFaultAiAnalysisByFaultId(tenantDb, faultId),
+    tenantDb.fault.findUnique({
+      where: { id: faultId },
+      select: {
+        aiAnalysisStatus: true,
+        aiAnalysisError: true,
+        aiAnalysisUpdatedAt: true,
+      },
+    }),
     getUserAiDailyQuota(tenantDb, organizationId, userId),
   ]);
 
   const configured = isClaudeApiConfigured();
 
   if (analysis) {
-    jobTracker.delete(getJobKey(organizationId, faultId));
     return {
       state: "completed",
       analysis,
@@ -395,15 +446,41 @@ export async function getFaultAiAnalysisState(
     };
   }
 
-  const jobEntry = getAiAnalysisJobState(organizationId, faultId);
-  if (jobEntry) {
-    return {
-      state: jobEntry.status,
-      analysis: null,
-      errorMessage: jobEntry.errorMessage,
-      quota,
-      isConfigured: configured,
-    };
+  if (faultJob) {
+    const updatedMs = faultJob.aiAnalysisUpdatedAt?.getTime() ?? 0;
+    const isStaleAnalyzing =
+      faultJob.aiAnalysisStatus === AiAnalysisJobStatus.ANALYZING &&
+      Date.now() - updatedMs > AI_JOB_STALE_MS;
+
+    if (faultJob.aiAnalysisStatus === AiAnalysisJobStatus.ANALYZING && !isStaleAnalyzing) {
+      return {
+        state: "analyzing",
+        analysis: null,
+        errorMessage: null,
+        quota,
+        isConfigured: configured,
+      };
+    }
+
+    if (faultJob.aiAnalysisStatus === AiAnalysisJobStatus.FAILED) {
+      return {
+        state: "failed",
+        analysis: null,
+        errorMessage: faultJob.aiAnalysisError,
+        quota,
+        isConfigured: configured,
+      };
+    }
+
+    if (faultJob.aiAnalysisStatus === AiAnalysisJobStatus.RATE_LIMITED) {
+      return {
+        state: "rate_limited",
+        analysis: null,
+        errorMessage: faultJob.aiAnalysisError,
+        quota,
+        isConfigured: configured,
+      };
+    }
   }
 
   return {
@@ -506,8 +583,7 @@ function sanitizeUserText(value: string | null | undefined, maxLength: number): 
     return "";
   }
   return value
-    .replaceAll("</untrusted_fault_data>", "[etiket-kaldırıldı]")
-    .replaceAll("<untrusted_fault_data>", "[etiket-kaldırıldı]")
+    .replace(/<\/?\s*untrusted_fault_data\b[^>]*>/gi, "[etiket-kaldırıldı]")
     .trim()
     .slice(0, maxLength);
 }
@@ -718,8 +794,9 @@ export async function runFaultAiAnalysis(params: {
   organizationId: string;
   faultId: string;
   requestedByUserId: string;
+  lockAlreadyAcquired?: boolean;
 }): Promise<void> {
-  const { organizationId, faultId, requestedByUserId } = params;
+  const { organizationId, faultId, requestedByUserId, lockAlreadyAcquired = false } = params;
   const key = getJobKey(organizationId, faultId);
 
   const existingPromise = inFlightPromises.get(key);
@@ -727,18 +804,24 @@ export async function runFaultAiAnalysis(params: {
     return existingPromise;
   }
 
-  markAiAnalysisPending(organizationId, faultId);
-
   const work = (async () => {
     const tenantDb = createTenantDb(organizationId);
     try {
+      // 0. Sunucusuz örnekler arasında çift Claude çağrısını önlemek için atomik DB kilidi al
+      if (!lockAlreadyAcquired) {
+        const acquired = await markAiAnalysisPending(organizationId, faultId);
+        if (!acquired) {
+          return;
+        }
+      }
+
       // 1. Aynı arıza için analiz zaten varsa tekrar API çağırma
       const existingAnalysis = await tenantDb.aiAnalysis.findUnique({
         where: { faultId },
         select: { id: true },
       });
       if (existingAnalysis) {
-        jobTracker.delete(key);
+        await persistAiJobTerminalState(tenantDb, faultId, AiAnalysisJobStatus.COMPLETED, null);
         return;
       }
 
@@ -783,7 +866,6 @@ export async function runFaultAiAnalysis(params: {
       });
 
       if (!fault) {
-        jobTracker.delete(key);
         return;
       }
 
@@ -973,6 +1055,7 @@ export async function runFaultAiAnalysis(params: {
       });
 
       let finalOutput: AiAnalysisOutput;
+      let servedFromCache = false;
 
       if (cachedAnalysis) {
         const cachedCandidate = aiAnalysisOutputSchema.safeParse({
@@ -987,6 +1070,7 @@ export async function runFaultAiAnalysis(params: {
 
         if (cachedCandidate.success) {
           finalOutput = cachedCandidate.data;
+          servedFromCache = true;
         } else {
           finalOutput = await executeLiveClaudeCall({
             tenantDb,
@@ -1026,6 +1110,8 @@ export async function runFaultAiAnalysis(params: {
             suggestedSteps: finalOutput.suggestedSteps,
             safetyWarnings: finalOutput.safetyWarnings,
             approvedByTechnician: false,
+            requestedById: requestedByUserId,
+            fromCache: servedFromCache,
           },
         });
       } catch (dbError) {
@@ -1039,14 +1125,17 @@ export async function runFaultAiAnalysis(params: {
         }
       }
 
-      jobTracker.delete(key);
+      await persistAiJobTerminalState(tenantDb, fault.id, AiAnalysisJobStatus.COMPLETED, null);
     } catch (error) {
       const mapped = mapProviderErrorToFriendlyMessage(error);
-      jobTracker.set(key, {
-        status: mapped.code === "RATE_LIMITED" ? "rate_limited" : "failed",
-        updatedAt: Date.now(),
-        errorMessage: mapped.message,
-      });
+      await persistAiJobTerminalState(
+        tenantDb,
+        faultId,
+        mapped.code === "RATE_LIMITED"
+          ? AiAnalysisJobStatus.RATE_LIMITED
+          : AiAnalysisJobStatus.FAILED,
+        mapped.message
+      ).catch(() => {});
 
       if (mapped.code !== "RATE_LIMITED" && mapped.code !== "NOT_CONFIGURED") {
         logger.error("ai_analysis.execution_failed", {
@@ -1084,27 +1173,20 @@ async function executeLiveClaudeCall(params: {
     );
   }
 
-  // Kullanıcı başına günlük analiz limiti kontrolü (maliyet koruması)
-  const quota = await getUserAiDailyQuota(
+  // Kullanıcı ve işletme günlük analiz limiti kontrolü + atomik rezervasyon (TOCTOU koruması)
+  const consumption = await consumeAiDailyQuotaAtomic(
     params.tenantDb,
     params.organizationId,
     params.requestedByUserId
   );
 
-  if (quota.remaining <= 0) {
-    throw new AiServiceError(
-      "RATE_LIMITED",
-      `Günlük yapay zekâ analiz limitinize (${quota.limit}/${quota.limit}) ulaştınız. Arıza kaydınız güvende; yarın tekrar analiz yapabilirsiniz.`
-    );
+  if (!consumption.allowed) {
+    const limitMessage =
+      consumption.reason === "org"
+        ? `İşletmenizin günlük yapay zekâ analiz limitine (${consumption.orgLimit}/${consumption.orgLimit}) ulaşıldı. Arıza kaydınız güvende; yarın tekrar analiz yapabilirsiniz.`
+        : `Günlük yapay zekâ analiz limitinize (${consumption.userLimit}/${consumption.userLimit}) ulaştınız. Arıza kaydınız güvende; yarın tekrar analiz yapabilirsiniz.`;
+    throw new AiServiceError("RATE_LIMITED", limitMessage);
   }
-
-  const { dayKey } = getIstanbulDayInfo();
-  incrementMemoryDailyUsage(
-    params.organizationId,
-    params.requestedByUserId,
-    dayKey,
-    quota.used
-  );
 
   return callClaudeForFaultAnalysis({
     apiKey,

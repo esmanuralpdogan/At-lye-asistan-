@@ -1,6 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { formatDateTr } from "@/lib/format";
+import { resolveCanonicalAppUrl } from "@/server/app-url";
 
 export type EmailSendResult =
   | { delivered: true; provider: "resend" | "dev-outbox"; id: string }
@@ -27,8 +28,7 @@ const RESEND_API_URL = "https://api.resend.com/emails";
 const EMAIL_REQUEST_TIMEOUT_MS = 10_000;
 
 function getAppBaseUrl(): string {
-  const raw = process.env.APP_URL?.trim() || "http://localhost:3000";
-  return raw.replace(/\/+$/, "");
+  return resolveCanonicalAppUrl();
 }
 
 function escapeHtml(value: string): string {

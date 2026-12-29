@@ -72,16 +72,38 @@ export const resetPasswordSchema = z
 
 /**
  * Yalnızca uygulama içi güvenli göreli yollara izin verir (Open Redirect önlemi).
+ * Kontrol karakterleri (`\t`, `\r`, `\n`), ters eğik çizgi ve protokol/host geçişlerini reddeder.
  */
 export function sanitizeRedirectPath(rawPath: string | null | undefined): string {
   if (!rawPath) {
     return "/panel";
   }
-  const trimmed = rawPath.trim();
-  if (!trimmed.startsWith("/") || trimmed.startsWith("//") || trimmed.startsWith("/\\")) {
+  if (/[\u0000-\u001F\u007F\\]/.test(rawPath)) {
     return "/panel";
   }
-  return trimmed;
+  const trimmed = rawPath.trim();
+  if (!trimmed.startsWith("/") || trimmed.startsWith("//")) {
+    return "/panel";
+  }
+  try {
+    const parsed = new URL(trimmed, "https://app.invalid");
+    if (parsed.origin !== "https://app.invalid") {
+      return "/panel";
+    }
+    const normalized = `${parsed.pathname}${parsed.search}${parsed.hash}`;
+    if (
+      normalized === "/" ||
+      normalized === "/panel" ||
+      normalized.startsWith("/panel/") ||
+      normalized.startsWith("/panel?") ||
+      normalized.startsWith("/m/")
+    ) {
+      return normalized;
+    }
+    return "/panel";
+  } catch {
+    return "/panel";
+  }
 }
 
 export function createOrganizationSlug(name: string): string {

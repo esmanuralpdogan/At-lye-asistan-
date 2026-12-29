@@ -206,7 +206,7 @@ describe("Hız sınırı ve istemci IP tespiti (rate-limit)", () => {
 
   it("x-forwarded-for ve x-real-ip başlıklarından IP çıkarır", () => {
     const h1 = new Headers({ "x-forwarded-for": "203.0.113.10, 10.0.0.1" });
-    expect(getClientIpFromHeaders(h1)).toBe("203.0.113.10");
+    expect(getClientIpFromHeaders(h1)).toBe("10.0.0.1");
 
     const h2 = new Headers({ "x-real-ip": "198.51.100.7" });
     expect(getClientIpFromHeaders(h2)).toBe("198.51.100.7");

@@ -49,6 +49,7 @@
   /* Anlamsal durum ve aciliyet renkleri */
   --status-info: #0369a1;
   --status-success: #15803d;
+  --status-success-foreground: #ffffff;
   --status-warning: #b45309;
   --status-danger: #b91c1c;
   --status-neutral: #475569;
@@ -128,6 +129,7 @@
 
   --status-info: #38bdf8;
   --status-success: #4ade80;
+  --status-success-foreground: #052e16;
   --status-warning: #fbbf24;
   --status-danger: #f87171;
   --status-neutral: #94a3b8;
@@ -182,6 +184,7 @@
 
     --status-info: #38bdf8;
     --status-success: #4ade80;
+    --status-success-foreground: #052e16;
     --status-warning: #fbbf24;
     --status-danger: #f87171;
     --status-neutral: #94a3b8;

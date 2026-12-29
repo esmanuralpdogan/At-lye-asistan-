@@ -10,6 +10,9 @@ import {
   sanitizeUrlPath,
   serializeSafeError,
 } from "@/server/logger";
+import { sanitizeRedirectPath } from "@/lib/validation/auth";
+import { resolveCanonicalAppUrl } from "@/server/app-url";
+import { getClientIpFromHeaders } from "@/server/rate-limit";
 import {
   getActiveStorageDriver,
   readFaultMediaBuffer,
@@ -249,5 +252,57 @@ describe("Üretim log düzeni ve hassas veri maskeleme (src/server/logger.ts)", 
     const asJson = JSON.stringify(serialized);
     expect(asJson).not.toContain("postgresql://u:p@host/db");
     expect(asJson).not.toContain("user@example.com");
+  });
+
+  it("tam URL içindeki /davet/ ve /m/ token segmentlerini de maskeler", () => {
+    const scrubbed = redactSensitiveString(
+      "Bağlantı: https://atolye.ornek.com/davet/gizliDavetToken123 ve https://atolye.ornek.com/m/qrSecretToken456"
+    );
+    expect(scrubbed).not.toContain("gizliDavetToken123");
+    expect(scrubbed).not.toContain("qrSecretToken456");
+    expect(scrubbed).toContain("/davet/[REDACTED]");
+    expect(scrubbed).toContain("/m/[REDACTED]");
+  });
+});
+
+describe("Güvenlik sertleştirmeleri (redirect, IP, kanonik URL)", () => {
+  it("sanitizeRedirectPath kontrol karakterleri ve harici yönlendirmeleri reddeder", () => {
+    expect(sanitizeRedirectPath("/panel/arizalar?durum=OPEN")).toBe("/panel/arizalar?durum=OPEN");
+    expect(sanitizeRedirectPath("/m/abc123token")).toBe("/m/abc123token");
+    expect(sanitizeRedirectPath("/\t/evil.example")).toBe("/panel");
+    expect(sanitizeRedirectPath("/\n//evil.example")).toBe("/panel");
+    expect(sanitizeRedirectPath("//evil.example")).toBe("/panel");
+    expect(sanitizeRedirectPath("/\\evil.example")).toBe("/panel");
+    expect(sanitizeRedirectPath("https://evil.example")).toBe("/panel");
+  });
+
+  it("getClientIpFromHeaders en soldaki sahtelenebilir x-forwarded-for yerine güvenilen başlığı seçer", () => {
+    const h = new Headers({
+      "x-forwarded-for": "1.2.3.4, 198.51.100.22",
+      "x-real-ip": "203.0.113.9",
+    });
+    expect(getClientIpFromHeaders(h)).toBe("203.0.113.9");
+
+    const h2 = new Headers({
+      "x-forwarded-for": "1.2.3.4, 198.51.100.22",
+    });
+    expect(getClientIpFromHeaders(h2)).toBe("198.51.100.22");
+  });
+
+  it("resolveCanonicalAppUrl APP_URL ve Vercel üretim alan adını öncelik sırasıyla çözer", () => {
+    expect(
+      resolveCanonicalAppUrl({
+        APP_URL: "https://atolye.ornek.com/",
+        VERCEL: "1",
+        VERCEL_PROJECT_PRODUCTION_URL: "x.vercel.app",
+      })
+    ).toBe("https://atolye.ornek.com");
+
+    expect(
+      resolveCanonicalAppUrl({
+        VERCEL: "1",
+        VERCEL_PROJECT_PRODUCTION_URL: "atolye-asistani-kappa.vercel.app",
+      })
+    ).toBe("https://atolye-asistani-kappa.vercel.app");
   });
 });

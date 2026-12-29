@@ -42,39 +42,51 @@ export function MachineArchiveAction({
 
   function handleRestore() {
     startTransition(async () => {
-      const result = await restoreMachineAction(machineId);
-      if (result.status === "success") {
-        toast.success(result.message);
-        router.refresh();
-      } else {
-        toast.error(result.message);
+      try {
+        const result = await restoreMachineAction(machineId);
+        if (result.status === "success") {
+          toast.success(result.message);
+          router.refresh();
+        } else {
+          toast.error(result.message);
+        }
+      } catch {
+        toast.error("Bağlantı kurulamadı. Lütfen internetinizi kontrol edip tekrar deneyin.");
       }
     });
   }
 
   function handleConfirmArchive() {
     startTransition(async () => {
-      const result = await archiveMachineAction(machineId);
-      if (result.status === "success") {
-        setOpen(false);
-        toast.success(result.message, {
-          action: {
-            label: "Geri Al",
-            onClick: () => {
-              void restoreMachineAction(machineId).then((restoreResult) => {
-                if (restoreResult.status === "success") {
-                  toast.success(restoreResult.message);
-                  router.refresh();
-                } else {
-                  toast.error(restoreResult.message);
-                }
-              });
+      try {
+        const result = await archiveMachineAction(machineId);
+        if (result.status === "success") {
+          setOpen(false);
+          toast.success(result.message, {
+            action: {
+              label: "Geri Al",
+              onClick: () => {
+                void restoreMachineAction(machineId)
+                  .then((restoreResult) => {
+                    if (restoreResult.status === "success") {
+                      toast.success(restoreResult.message);
+                      router.refresh();
+                    } else {
+                      toast.error(restoreResult.message);
+                    }
+                  })
+                  .catch(() => {
+                    toast.error("Bağlantı kurulamadı. Geri alma işlemi tamamlanamadı.");
+                  });
+              },
             },
-          },
-        });
-        router.refresh();
-      } else {
-        toast.error(result.message);
+          });
+          router.refresh();
+        } else {
+          toast.error(result.message);
+        }
+      } catch {
+        toast.error("Bağlantı kurulamadı. Lütfen internetinizi kontrol edip tekrar deneyin.");
       }
     });
   }

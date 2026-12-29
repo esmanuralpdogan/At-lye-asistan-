@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
+import { resolveCanonicalAppUrl } from "@/server/app-url";
 
 /**
  * 24 bayt = 192 bit kriptografik entropi -> 32 karakter URL-güvenli base64url.
@@ -31,7 +32,7 @@ function isLocalhostHost(hostname: string): boolean {
 }
 
 function parseConfiguredAppUrl(): URL {
-  const raw = process.env.APP_URL ?? "http://localhost:3000";
+  const raw = resolveCanonicalAppUrl();
   try {
     return new URL(raw);
   } catch {

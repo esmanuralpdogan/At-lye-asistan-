@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { ThemeProvider } from "@/components/theme/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
+import { resolveCanonicalAppUrl } from "@/server/app-url";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -17,15 +18,11 @@ const geistMono = Geist_Mono({
 });
 
 function resolveMetadataBase(): URL {
-  const raw = process.env.APP_URL?.trim();
-  if (raw) {
-    try {
-      return new URL(raw);
-    } catch {
-      // Geçersiz değerde güvenli varsayılan kullanılır
-    }
+  try {
+    return new URL(resolveCanonicalAppUrl());
+  } catch {
+    return new URL("http://localhost:3000");
   }
-  return new URL("http://localhost:3000");
 }
 
 export const metadata: Metadata = {

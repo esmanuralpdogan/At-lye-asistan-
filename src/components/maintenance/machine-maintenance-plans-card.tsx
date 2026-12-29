@@ -57,7 +57,7 @@ export function MachineMaintenancePlansCard({
           <div className="flex flex-wrap items-center gap-2">
             <Button asChild variant="outline" size="sm">
               <Link href={`/panel/bakim?makine=${encodeURIComponent(machine.id)}`}>
-                Tümünü Yönet
+                {canManage ? "Tümünü Yönet" : "Tümünü Gör"}
               </Link>
             </Button>
             {canManage && !isArchived ? (

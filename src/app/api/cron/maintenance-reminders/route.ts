@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { cronMaintenanceTriggerSchema } from "@/lib/validation/notifications";
 import { logger } from "@/server/logger";
 import { runDailyMaintenanceRemindersJob } from "@/server/maintenance-reminders";
-import { checkRateLimit, getClientIpFromHeaders } from "@/server/rate-limit";
+import { checkPersistentRateLimit, getClientIpFromHeaders } from "@/server/rate-limit";
 
 const NO_STORE_HEADERS = {
   "Cache-Control": "no-store",
@@ -56,7 +56,7 @@ async function handleCronMaintenanceTrigger(
   options: { allowJsonBody: boolean }
 ) {
   const expectedSecret = process.env.CRON_SECRET?.trim();
-  if (!expectedSecret || expectedSecret.length < 16) {
+  if (!expectedSecret || expectedSecret.length < 32) {
     return NextResponse.json(
       { error: "Zamanlanmış görev gizli anahtarı (CRON_SECRET) sunucuda yapılandırılmadı." },
       { status: 503, headers: NO_STORE_HEADERS }
@@ -64,7 +64,7 @@ async function handleCronMaintenanceTrigger(
   }
 
   const clientIp = getClientIpFromHeaders(request.headers);
-  const rateCheck = checkRateLimit(`cron-maintenance:${clientIp}`, {
+  const rateCheck = await checkPersistentRateLimit(`cron-maintenance:${clientIp}`, {
     max: 15,
     windowMs: 15 * 60 * 1000,
   });

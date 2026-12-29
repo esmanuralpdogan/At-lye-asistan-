@@ -12,6 +12,7 @@ import { hashInvitationToken } from "@/server/invitation-tokens";
 export const metadata: Metadata = {
   title: "İşletme Daveti",
   description: "Atölye Asistanı çalışan davet bağlantısı ile hesabınızı oluşturun.",
+  robots: { index: false, follow: false },
 };
 
 type InvitePageProps = {

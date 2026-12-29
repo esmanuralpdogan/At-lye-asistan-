@@ -148,6 +148,7 @@ export async function getMachineRecurringFaultPatterns(
     by: ["category"],
     where: {
       machineId,
+      category: { not: FaultCategory.OTHER },
       startedAt: { gte: windowStart },
     },
     _count: {
@@ -201,6 +202,7 @@ export async function getRecurringFaultSummaryByMachineIds(
     by: ["machineId", "category"],
     where: {
       machineId: { in: [...machineIds] },
+      category: { not: FaultCategory.OTHER },
       startedAt: { gte: windowStart },
     },
     _count: {
@@ -240,7 +242,8 @@ export async function getRecurringFaultSummaryByMachineIds(
 
 /**
  * Yeni arıza eklendiğinde veya kategori güncellendiğinde aynı makine ve kategoride
- * son 30 günde 3+ arıza varsa `isRecurring` alanını veritabanında güncel tutar.
+ * son 30 günde 3+ arıza varsa `isRecurring` alanını çift yönlü olarak güncel tutar.
+ * Sınıflandırılmamış (`OTHER`) arızalar yanlış pozitif üretmemesi için hariç tutulur.
  */
 export async function syncRecurringFaultFlagsForMachineCategory(
   tenantDb: TenantDb,
@@ -249,6 +252,21 @@ export async function syncRecurringFaultFlagsForMachineCategory(
   now = new Date()
 ): Promise<boolean> {
   const windowStart = getRecurringWindowStart(now);
+
+  if (category === FaultCategory.OTHER) {
+    await tenantDb.fault.updateMany({
+      where: {
+        machineId,
+        category: FaultCategory.OTHER,
+        startedAt: { gte: windowStart },
+        isRecurring: true,
+      },
+      data: {
+        isRecurring: false,
+      },
+    });
+    return false;
+  }
 
   const countInWindow = await tenantDb.fault.count({
     where: {
@@ -273,6 +291,18 @@ export async function syncRecurringFaultFlagsForMachineCategory(
     return true;
   }
 
+  await tenantDb.fault.updateMany({
+    where: {
+      machineId,
+      category,
+      startedAt: { gte: windowStart },
+      isRecurring: true,
+    },
+    data: {
+      isRecurring: false,
+    },
+  });
+
   return false;
 }
 
@@ -292,32 +322,40 @@ export async function getMachineReliabilityMetrics(
 ): Promise<MachineReliabilityMetrics> {
   const windowStart = getRecurringWindowStart(now);
 
-  const [faultAggregate, last30DaysFaultCount, maintenanceAggregate, recurringPatterns] =
-    await Promise.all([
-      tenantDb.fault.aggregate({
-        where: { machineId },
-        _count: { _all: true },
-        _min: { startedAt: true },
-        _max: { startedAt: true },
-        _sum: { downtimeMinutes: true },
-        _avg: { downtimeMinutes: true },
-      }),
-      tenantDb.fault.count({
-        where: {
-          machineId,
-          startedAt: { gte: windowStart },
-        },
-      }),
-      tenantDb.maintenanceLog.aggregate({
-        where: { machineId },
-        _count: { _all: true },
-        _sum: {
-          durationMinutes: true,
-          cost: true,
-        },
-      }),
-      getMachineRecurringFaultPatterns(tenantDb, machineId, now),
-    ]);
+  const [
+    faultAggregate,
+    stoppedDowntimeAggregate,
+    last30DaysFaultCount,
+    maintenanceAggregate,
+    recurringPatterns,
+  ] = await Promise.all([
+    tenantDb.fault.aggregate({
+      where: { machineId },
+      _count: { _all: true },
+      _min: { startedAt: true },
+      _max: { startedAt: true },
+    }),
+    tenantDb.fault.aggregate({
+      where: { machineId, machineStopped: true },
+      _sum: { downtimeMinutes: true },
+      _avg: { downtimeMinutes: true },
+    }),
+    tenantDb.fault.count({
+      where: {
+        machineId,
+        startedAt: { gte: windowStart },
+      },
+    }),
+    tenantDb.maintenanceLog.aggregate({
+      where: { machineId },
+      _count: { _all: true },
+      _sum: {
+        durationMinutes: true,
+        cost: true,
+      },
+    }),
+    getMachineRecurringFaultPatterns(tenantDb, machineId, now),
+  ]);
 
   const totalFaultCount = faultAggregate._count._all;
   const firstFaultAt = faultAggregate._min.startedAt;
@@ -330,16 +368,16 @@ export async function getMachineReliabilityMetrics(
   }
 
   const averageDowntimeMinutes =
-    faultAggregate._avg.downtimeMinutes !== null &&
-    faultAggregate._avg.downtimeMinutes !== undefined
-      ? Math.round(faultAggregate._avg.downtimeMinutes)
+    stoppedDowntimeAggregate._avg.downtimeMinutes !== null &&
+    stoppedDowntimeAggregate._avg.downtimeMinutes !== undefined
+      ? Math.round(stoppedDowntimeAggregate._avg.downtimeMinutes)
       : null;
 
   return {
     totalFaultCount,
     last30DaysFaultCount,
     totalMaintenanceLogCount: maintenanceAggregate._count._all,
-    totalDowntimeMinutes: faultAggregate._sum.downtimeMinutes ?? 0,
+    totalDowntimeMinutes: stoppedDowntimeAggregate._sum.downtimeMinutes ?? 0,
     averageDowntimeMinutes,
     totalLaborMinutes: maintenanceAggregate._sum.durationMinutes ?? 0,
     totalMaintenanceCost: decimalToNumber(maintenanceAggregate._sum.cost),

@@ -18,13 +18,21 @@ export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
 
   if (isProtectedPath(pathname)) {
+    const nextTarget = `${pathname}${search}`;
     const sessionCookie = getSessionCookie(request);
     if (!sessionCookie) {
       const loginUrl = new URL("/giris", request.url);
-      const nextTarget = `${pathname}${search}`;
       loginUrl.searchParams.set("next", nextTarget);
       return NextResponse.redirect(loginUrl);
     }
+
+    const requestHeaders = new Headers(request.headers);
+    requestHeaders.set("x-atolye-next-path", nextTarget);
+    return NextResponse.next({
+      request: {
+        headers: requestHeaders,
+      },
+    });
   }
 
   return NextResponse.next();

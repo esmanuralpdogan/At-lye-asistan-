@@ -135,13 +135,10 @@ export async function createInvitationAction(
     });
 
     if (existingUser) {
-      const message =
-        existingUser.organizationId === session.user.organizationId
-          ? "Bu e-posta adresi işletmenizde zaten kayıtlı."
-          : "Bu e-posta adresi için davet oluşturulamadı. Farklı bir e-posta adresi kullanın.";
       return {
         status: "error",
-        message,
+        message:
+          "Bu e-posta adresi için davet oluşturulamadı. Adres sistemde zaten kayıtlı olabilir.",
         values: rawValues,
       };
     }
@@ -328,30 +325,50 @@ export async function updateUserRoleAction(
       };
     }
 
-    if (
-      targetUser.role === UserRole.ADMIN &&
-      parsed.data.role !== UserRole.ADMIN &&
-      targetUser.isActive
-    ) {
-      const activeAdminCount = await tenantDb.user.count({
-        where: {
-          role: UserRole.ADMIN,
-          isActive: true,
-        },
-      });
+    const roleUpdateOutcome = await db.$transaction(
+      async (tx) => {
+        if (
+          targetUser.role === UserRole.ADMIN &&
+          parsed.data.role !== UserRole.ADMIN &&
+          targetUser.isActive
+        ) {
+          const activeAdminCount = await tx.user.count({
+            where: {
+              organizationId: session.user.organizationId,
+              role: UserRole.ADMIN,
+              isActive: true,
+            },
+          });
 
-      if (activeAdminCount <= 1) {
-        return {
-          status: "error",
-          message: "İşletmede en az bir aktif yönetici bulunmalıdır.",
-        };
-      }
+          if (activeAdminCount <= 1) {
+            return "last_admin" as const;
+          }
+        }
+
+        const updated = await tx.user.updateMany({
+          where: {
+            id: targetUser.id,
+            organizationId: session.user.organizationId,
+          },
+          data: { role: parsed.data.role },
+        });
+        return updated.count === 1 ? ("ok" as const) : ("not_found" as const);
+      },
+      { isolationLevel: "Serializable" }
+    );
+
+    if (roleUpdateOutcome === "last_admin") {
+      return {
+        status: "error",
+        message: "İşletmede en az bir aktif yönetici bulunmalıdır.",
+      };
     }
-
-    await tenantDb.user.update({
-      where: { id: targetUser.id },
-      data: { role: parsed.data.role },
-    });
+    if (roleUpdateOutcome === "not_found") {
+      return {
+        status: "error",
+        message: "Kullanıcı işletmenizde bulunamadı.",
+      };
+    }
 
     revalidatePath("/panel/kullanicilar");
     revalidatePath("/panel");
@@ -442,32 +459,59 @@ export async function toggleUserActiveAction(
       };
     }
 
-    if (!targetActive && targetUser.role === UserRole.ADMIN) {
-      const activeAdminCount = await tenantDb.user.count({
-        where: {
-          role: UserRole.ADMIN,
-          isActive: true,
-        },
-      });
+    const toggleOutcome = await db.$transaction(
+      async (tx) => {
+        if (!targetActive && targetUser.role === UserRole.ADMIN) {
+          const activeAdminCount = await tx.user.count({
+            where: {
+              organizationId: session.user.organizationId,
+              role: UserRole.ADMIN,
+              isActive: true,
+            },
+          });
 
-      if (activeAdminCount <= 1) {
-        return {
-          status: "error",
-          message: "İşletmede en az bir aktif yönetici bulunmalıdır.",
-        };
-      }
+          if (activeAdminCount <= 1) {
+            return "last_admin" as const;
+          }
+        }
+
+        const updated = await tx.user.updateMany({
+          where: {
+            id: targetUser.id,
+            organizationId: session.user.organizationId,
+          },
+          data: { isActive: targetActive },
+        });
+
+        if (updated.count !== 1) {
+          return "not_found" as const;
+        }
+
+        if (!targetActive) {
+          await tx.session.deleteMany({
+            where: {
+              userId: targetUser.id,
+              user: { organizationId: session.user.organizationId },
+            },
+          });
+        }
+
+        return "ok" as const;
+      },
+      { isolationLevel: "Serializable" }
+    );
+
+    if (toggleOutcome === "last_admin") {
+      return {
+        status: "error",
+        message: "İşletmede en az bir aktif yönetici bulunmalıdır.",
+      };
     }
-
-    await tenantDb.user.update({
-      where: { id: targetUser.id },
-      data: { isActive: targetActive },
-    });
-
-    // Pasifleştirilen kullanıcının aktif oturumlarını anında sonlandır (kiracı kapsamlı)
-    if (!targetActive) {
-      await tenantDb.session.deleteMany({
-        where: { userId: targetUser.id },
-      });
+    if (toggleOutcome === "not_found") {
+      return {
+        status: "error",
+        message: "Kullanıcı işletmenizde bulunamadı.",
+      };
     }
 
     revalidatePath("/panel/kullanicilar");

@@ -3,8 +3,9 @@ import {
   notificationListQuerySchema,
   notificationPatchBodySchema,
 } from "@/lib/validation/notifications";
+import { isSameOriginMutationRequest } from "@/server/app-url";
 import { getNotificationBellData } from "@/server/notifications";
-import { checkRateLimit } from "@/server/rate-limit";
+import { checkPersistentRateLimit } from "@/server/rate-limit";
 import { getServerSession } from "@/server/session";
 import { createTenantDb } from "@/server/tenant-db";
 
@@ -41,6 +42,13 @@ export async function GET(request: NextRequest) {
 }
 
 export async function PATCH(request: NextRequest) {
+  if (!isSameOriginMutationRequest(request)) {
+    return NextResponse.json(
+      { error: "Geçersiz istek kaynağı." },
+      { status: 403, headers: NO_STORE_HEADERS }
+    );
+  }
+
   const session = await getServerSession();
   if (!session) {
     return NextResponse.json(
@@ -49,7 +57,7 @@ export async function PATCH(request: NextRequest) {
     );
   }
 
-  const rateCheck = checkRateLimit(
+  const rateCheck = await checkPersistentRateLimit(
     `notif-api-patch:${session.user.organizationId}:${session.user.id}`,
     { max: 120, windowMs: 15 * 60 * 1000 }
   );

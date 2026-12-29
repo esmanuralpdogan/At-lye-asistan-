@@ -7,6 +7,7 @@ import { ResetPasswordForm } from "@/components/auth/reset-password-form";
 export const metadata: Metadata = {
   title: "Yeni Parola Belirle",
   description: "Hesabınız için yeni ve güvenli bir parola belirleyin.",
+  robots: { index: false, follow: false },
 };
 
 type ResetPasswordPageProps = {

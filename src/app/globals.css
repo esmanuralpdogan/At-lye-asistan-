@@ -32,6 +32,7 @@
 
   --color-status-info: var(--status-info);
   --color-status-success: var(--status-success);
+  --color-status-success-foreground: var(--status-success-foreground);
   --color-status-warning: var(--status-warning);
   --color-status-danger: var(--status-danger);
   --color-status-neutral: var(--status-neutral);

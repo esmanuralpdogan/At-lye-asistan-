@@ -59,19 +59,35 @@ function UserActionControls({
 
   function handleSaveRole() {
     startTransition(async () => {
-      const result = await updateUserRoleAction(user.id, selectedRole);
-      if (result.status === "error") {
+      try {
+        const result = await updateUserRoleAction(user.id, selectedRole);
+        if (result.status === "error") {
+          setSelectedRole(user.role);
+        }
+        onResult(result);
+      } catch {
         setSelectedRole(user.role);
+        onResult({
+          status: "error",
+          message: "Bağlantı kurulamadı. Lütfen internetinizi kontrol edip tekrar deneyin.",
+        });
       }
-      onResult(result);
     });
   }
 
   function handleToggleActive(nextActive: boolean) {
     startTransition(async () => {
-      const result = await toggleUserActiveAction(user.id, nextActive);
-      setConfirmDeactivate(false);
-      onResult(result);
+      try {
+        const result = await toggleUserActiveAction(user.id, nextActive);
+        setConfirmDeactivate(false);
+        onResult(result);
+      } catch {
+        setConfirmDeactivate(false);
+        onResult({
+          status: "error",
+          message: "Bağlantı kurulamadı. Lütfen internetinizi kontrol edip tekrar deneyin.",
+        });
+      }
     });
   }
 
@@ -91,7 +107,7 @@ function UserActionControls({
           value={selectedRole}
           disabled={isPending}
           onChange={(event) => setSelectedRole(event.target.value as UserRole)}
-          className="min-h-11 rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground focus:border-primary disabled:opacity-60"
+          className="min-h-11 rounded-lg border border-border bg-surface px-3 py-2 text-base text-foreground focus:border-primary disabled:opacity-60 sm:text-sm"
         >
           {USER_ROLE_LIST.map((role) => (
             <option key={role} value={role}>

@@ -43,9 +43,17 @@ function RevokeInviteButton({
 
   function handleRevoke() {
     startTransition(async () => {
-      const result = await revokeInvitationAction(invitationId);
-      setConfirming(false);
-      onResult(result);
+      try {
+        const result = await revokeInvitationAction(invitationId);
+        setConfirming(false);
+        onResult(result);
+      } catch {
+        setConfirming(false);
+        onResult({
+          status: "error",
+          message: "Bağlantı kurulamadı. Lütfen internetinizi kontrol edip tekrar deneyin.",
+        });
+      }
     });
   }
 

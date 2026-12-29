@@ -47,7 +47,7 @@ import {
 } from "@/lib/format";
 import { isTechnicianOrAdmin } from "@/lib/roles";
 import {
-  getAiAnalysisJobState,
+  getFaultAiAnalysisState,
   getUserAiDailyQuota,
   isClaudeApiConfigured,
   type FaultAiAnalysisStateResponse,
@@ -96,10 +96,6 @@ async function FaultDetailContent({ params }: FaultDetailPageProps) {
     notFound();
   }
 
-  const jobEntry = fault.aiAnalysis
-    ? null
-    : getAiAnalysisJobState(session.user.organizationId, fault.id);
-
   const initialAiState: FaultAiAnalysisStateResponse = fault.aiAnalysis
     ? {
         state: "completed",
@@ -108,21 +104,12 @@ async function FaultDetailContent({ params }: FaultDetailPageProps) {
         quota: aiQuota,
         isConfigured: isClaudeApiConfigured(),
       }
-    : jobEntry
-      ? {
-          state: jobEntry.status,
-          analysis: null,
-          errorMessage: jobEntry.errorMessage,
-          quota: aiQuota,
-          isConfigured: isClaudeApiConfigured(),
-        }
-      : {
-          state: "idle",
-          analysis: null,
-          errorMessage: null,
-          quota: aiQuota,
-          isConfigured: isClaudeApiConfigured(),
-        };
+    : await getFaultAiAnalysisState(
+        tenantDb,
+        session.user.organizationId,
+        fault.id,
+        session.user.id
+      );
 
   const imageMedia = fault.media.filter((item) => item.type === MediaType.IMAGE);
   const isOpen = isActiveFaultStatus(fault.status);
@@ -222,8 +209,7 @@ async function FaultDetailContent({ params }: FaultDetailPageProps) {
                 <CardTitle>Fotoğraflar ({imageMedia.length})</CardTitle>
               </div>
               <CardDescription>
-                Yetkili oturum doğrulamasıyla servis edilen optimize WebP görseller. Büyütmek için
-                fotoğrafa dokunun.
+                Arızaya eklenen fotoğraflar. Büyütmek için fotoğrafa dokunun.
               </CardDescription>
             </CardHeader>
             <CardContent className="pt-5">
@@ -248,7 +234,7 @@ async function FaultDetailContent({ params }: FaultDetailPageProps) {
         </div>
 
         {/* Sağ: Teknisyen İş Akışı, Duruş Süresi, Durum Geçmişi ve Makine Özeti */}
-        <div className="space-y-6 lg:col-span-4">
+        <div className="order-first space-y-6 lg:order-none lg:col-span-4">
           {canManageWorkflow ? (
             <FaultWorkflowPanel
               faultId={fault.id}

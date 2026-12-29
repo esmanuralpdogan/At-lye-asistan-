@@ -76,13 +76,20 @@ export const faultMediaIdSchema = z
 const MAX_PAST_DAYS = 30;
 const MAX_FUTURE_SKEW_MS = 5 * 60 * 1000;
 
+const NAIVE_DATETIME_LOCAL_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?$/;
+
+function parseDateWithIstanbulFallback(raw: string): Date {
+  const normalized = NAIVE_DATETIME_LOCAL_PATTERN.test(raw) ? `${raw}+03:00` : raw;
+  return new Date(normalized);
+}
+
 function parseStartedAtValue(value: string, ctx: z.RefinementCtx): Date {
   const trimmed = value.trim();
   if (!trimmed) {
     return new Date();
   }
 
-  const parsed = new Date(trimmed);
+  const parsed = parseDateWithIstanbulFallback(trimmed);
   if (Number.isNaN(parsed.getTime())) {
     ctx.addIssue({
       code: "custom",
@@ -243,7 +250,7 @@ function parseOptionalResolvedAtValue(value: string, ctx: z.RefinementCtx): Date
     return null;
   }
 
-  const parsed = new Date(trimmed);
+  const parsed = parseDateWithIstanbulFallback(trimmed);
   if (Number.isNaN(parsed.getTime())) {
     ctx.addIssue({
       code: "custom",

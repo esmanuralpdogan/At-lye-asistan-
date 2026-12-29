@@ -41,33 +41,49 @@ export const getServerSession = cache(async (): Promise<ActiveSession | null> =>
     return null;
   }
 
-  const currentUser = await db.user.findUnique({
-    where: { id: session.user.id },
+  const persistedSession = await db.session.findUnique({
+    where: { id: session.session.id },
     select: {
       id: true,
-      fullName: true,
-      email: true,
-      organizationId: true,
-      role: true,
-      isActive: true,
-      organization: {
+      expiresAt: true,
+      user: {
         select: {
           id: true,
-          name: true,
-          sector: true,
+          fullName: true,
+          email: true,
+          organizationId: true,
+          role: true,
           isActive: true,
+          organization: {
+            select: {
+              id: true,
+              name: true,
+              sector: true,
+              isActive: true,
+            },
+          },
         },
       },
     },
   });
+
+  if (
+    !persistedSession ||
+    persistedSession.expiresAt <= new Date() ||
+    persistedSession.user.id !== session.user.id
+  ) {
+    return null;
+  }
+
+  const currentUser = persistedSession.user;
 
   if (!currentUser || !currentUser.isActive || !currentUser.organization.isActive) {
     return null;
   }
 
   return {
-    sessionId: session.session.id,
-    expiresAt: session.session.expiresAt,
+    sessionId: persistedSession.id,
+    expiresAt: persistedSession.expiresAt,
     user: {
       id: currentUser.id,
       fullName: currentUser.fullName,

@@ -122,7 +122,7 @@ export function MaintenancePlanFormDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <form action={formAction} className="space-y-4">
+        <form action={formAction} noValidate className="space-y-4">
           {state.status === "error" && state.message ? (
             <div
               role="alert"

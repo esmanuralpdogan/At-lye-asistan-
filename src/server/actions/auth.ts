@@ -13,10 +13,15 @@ import {
   resetPasswordSchema,
   sanitizeRedirectPath,
 } from "@/lib/validation/auth";
+import { resolveCanonicalAppUrl } from "@/server/app-url";
 import { auth } from "@/server/auth";
 import { db } from "@/server/db";
 import { logger } from "@/server/logger";
-import { checkRateLimit, getClientIpFromHeaders, resetRateLimitKey } from "@/server/rate-limit";
+import {
+  checkPersistentRateLimit,
+  getClientIpFromHeaders,
+  resetPersistentRateLimitKey,
+} from "@/server/rate-limit";
 
 export type AuthActionState = {
   status: "idle" | "error" | "success";
@@ -62,7 +67,7 @@ export async function registerAction(
 
   const requestHeaders = await headers();
   const clientIp = getClientIpFromHeaders(requestHeaders);
-  const rateCheck = checkRateLimit(`register:${clientIp}`, {
+  const rateCheck = await checkPersistentRateLimit(`register:${clientIp}`, {
     max: 5,
     windowMs: 15 * 60 * 1000,
   });
@@ -170,7 +175,7 @@ export async function loginAction(
   const requestHeaders = await headers();
   const clientIp = getClientIpFromHeaders(requestHeaders);
 
-  const ipLimit = checkRateLimit(`login:ip:${clientIp}`, {
+  const ipLimit = await checkPersistentRateLimit(`login:ip:${clientIp}`, {
     max: 15,
     windowMs: 15 * 60 * 1000,
   });
@@ -198,13 +203,20 @@ export async function loginAction(
   }
 
   const { email, password } = parsed.data;
+  const emailOnlyLimitKey = `login:email:${email}`;
   const emailLimitKey = `login:account:${clientIp}:${email}`;
-  const accountLimit = checkRateLimit(emailLimitKey, {
-    max: 5,
-    windowMs: 15 * 60 * 1000,
-  });
+  const [accountLimit, emailOnlyLimit] = await Promise.all([
+    checkPersistentRateLimit(emailLimitKey, {
+      max: 5,
+      windowMs: 15 * 60 * 1000,
+    }),
+    checkPersistentRateLimit(emailOnlyLimitKey, {
+      max: 10,
+      windowMs: 15 * 60 * 1000,
+    }),
+  ]);
 
-  if (!accountLimit.allowed) {
+  if (!accountLimit.allowed || !emailOnlyLimit.allowed) {
     return {
       status: "error",
       message: RATE_LIMIT_ERROR,
@@ -223,6 +235,8 @@ export async function loginAction(
     });
 
     if (!user || !user.isActive || !user.organization.isActive) {
+      // Zamanlama yan kanalını (timing oracle) azaltmak için sahte parola hash doğrulaması çalıştır
+      await hashPassword(password).catch(() => {});
       return {
         status: "error",
         message: GENERIC_LOGIN_ERROR,
@@ -235,7 +249,10 @@ export async function loginAction(
       headers: requestHeaders,
     });
 
-    resetRateLimitKey(emailLimitKey);
+    await Promise.all([
+      resetPersistentRateLimitKey(emailLimitKey),
+      resetPersistentRateLimitKey(emailOnlyLimitKey),
+    ]);
 
     await db.user.update({
       where: { id: user.id },
@@ -267,7 +284,7 @@ export async function loginAction(
 export async function logoutAction(): Promise<void> {
   const requestHeaders = await headers();
   const clientIp = getClientIpFromHeaders(requestHeaders);
-  checkRateLimit(`logout:${clientIp}`, {
+  await checkPersistentRateLimit(`logout:${clientIp}`, {
     max: 60,
     windowMs: 15 * 60 * 1000,
   });
@@ -291,7 +308,7 @@ export async function forgotPasswordAction(
   const requestHeaders = await headers();
   const clientIp = getClientIpFromHeaders(requestHeaders);
 
-  const rateCheck = checkRateLimit(`forgot-password:${clientIp}`, {
+  const rateCheck = await checkPersistentRateLimit(`forgot-password:${clientIp}`, {
     max: 5,
     windowMs: 15 * 60 * 1000,
   });
@@ -314,7 +331,7 @@ export async function forgotPasswordAction(
     };
   }
 
-  const appUrl = process.env.APP_URL ?? "http://localhost:3000";
+  const appUrl = resolveCanonicalAppUrl();
 
   try {
     await auth.api.requestPasswordReset({
@@ -342,7 +359,7 @@ export async function resetPasswordAction(
   const requestHeaders = await headers();
   const clientIp = getClientIpFromHeaders(requestHeaders);
 
-  const rateCheck = checkRateLimit(`reset-password:${clientIp}`, {
+  const rateCheck = await checkPersistentRateLimit(`reset-password:${clientIp}`, {
     max: 5,
     windowMs: 15 * 60 * 1000,
   });

@@ -68,6 +68,14 @@ enum AiConfidenceLevel {
   HIGH
 }
 
+enum AiAnalysisJobStatus {
+  IDLE
+  ANALYZING
+  COMPLETED
+  FAILED
+  RATE_LIMITED
+}
+
 enum MaintenanceType {
   CORRECTIVE
   PREVENTIVE
@@ -100,6 +108,7 @@ model Organization {
   faultStatusHistory FaultStatusHistory[]
   faultMedia         FaultMedia[]
   aiAnalyses       AiAnalysis[]
+  aiQuotaUsages    AiQuotaUsage[]
   maintenanceLogs         MaintenanceLog[]
   maintenancePlans        MaintenancePlan[]
   notifications           Notification[]
@@ -131,6 +140,8 @@ model User {
   faultStatusChanges  FaultStatusHistory[] @relation("FaultStatusChanges")
   approvedAiAnalyses  AiAnalysis[]         @relation("ApprovedAiAnalyses")
   aiAnalysisFeedbacks AiAnalysis[]         @relation("AiAnalysisFeedbacks")
+  requestedAiAnalyses AiAnalysis[]         @relation("RequestedAiAnalyses")
+  aiQuotaUsages       AiQuotaUsage[]
   sentInvitations        Invitation[]                  @relation("SentInvitations")
   maintenanceLogs        MaintenanceLog[]
   notifications          Notification[]
@@ -227,9 +238,12 @@ model Fault {
   startedAt       DateTime      @default(now()) @map("started_at")
   resolvedAt      DateTime?     @map("resolved_at")
   closedAt        DateTime?     @map("closed_at")
-  downtimeMinutes Int?          @map("downtime_minutes")
-  estimatedCost   Decimal?      @map("estimated_cost") @db.Decimal(10, 2)
-  createdAt       DateTime      @default(now()) @map("created_at")
+  downtimeMinutes     Int?                @map("downtime_minutes")
+  estimatedCost       Decimal?            @map("estimated_cost") @db.Decimal(10, 2)
+  aiAnalysisStatus    AiAnalysisJobStatus @default(IDLE) @map("ai_analysis_status")
+  aiAnalysisError     String?             @map("ai_analysis_error") @db.Text
+  aiAnalysisUpdatedAt DateTime?           @map("ai_analysis_updated_at")
+  createdAt           DateTime            @default(now()) @map("created_at")
   updatedAt       DateTime      @updatedAt @map("updated_at")
 
   media           FaultMedia[]
@@ -324,6 +338,9 @@ model AiAnalysis {
   feedbackById         String?           @map("feedback_by_id")
   feedbackBy           User?             @relation("AiAnalysisFeedbacks", fields: [feedbackById], references: [id], onDelete: SetNull)
   feedbackAt           DateTime?         @map("feedback_at")
+  requestedById        String?           @map("requested_by_id")
+  requestedBy          User?             @relation("RequestedAiAnalyses", fields: [requestedById], references: [id], onDelete: SetNull)
+  fromCache            Boolean           @default(false) @map("from_cache")
   createdAt            DateTime          @default(now()) @map("created_at")
   updatedAt            DateTime          @updatedAt @map("updated_at")
 
@@ -331,7 +348,24 @@ model AiAnalysis {
   @@index([createdAt])
   @@index([organizationId, inputHash])
   @@index([organizationId, createdAt])
+  @@index([organizationId, requestedById, createdAt])
   @@map("ai_analyses")
+}
+
+model AiQuotaUsage {
+  id             String       @id @default(cuid())
+  organizationId String       @map("organization_id")
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  userId         String       @map("user_id")
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  dayKey         String       @map("day_key")
+  count          Int          @default(0)
+  createdAt      DateTime     @default(now()) @map("created_at")
+  updatedAt      DateTime     @updatedAt @map("updated_at")
+
+  @@unique([organizationId, userId, dayKey])
+  @@index([organizationId, dayKey])
+  @@map("ai_quota_usage")
 }
 
 model MaintenanceLog {
@@ -510,4 +544,14 @@ model Verification {
   @@index([identifier])
   @@index([expiresAt])
   @@map("verifications")
+}
+
+model RateLimit {
+  id          String @id @default(cuid())
+  key         String @unique
+  count       Int
+  lastRequest BigInt @map("last_request")
+
+  @@index([lastRequest])
+  @@map("rate_limits")
 }

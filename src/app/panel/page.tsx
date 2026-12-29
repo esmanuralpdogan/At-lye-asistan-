@@ -227,15 +227,17 @@ async function PanelSummaryMetrics({
                 <span>Kullanıcı Yönetimi</span>
               </Link>
             </Button>
-            <Button asChild variant="outline">
-              <Link href="/tasarim-sistemi">
-                <Palette aria-hidden="true" className="size-4" />
-                <span>Tasarım Sistemi Önizlemesi</span>
-              </Link>
-            </Button>
+            {process.env.NODE_ENV !== "production" ? (
+              <Button asChild variant="outline">
+                <Link href="/tasarim-sistemi">
+                  <Palette aria-hidden="true" className="size-4" />
+                  <span>Tasarım Sistemi Önizlemesi</span>
+                </Link>
+              </Button>
+            ) : null}
           </CardFooter>
         </Card>
-      ) : (
+      ) : process.env.NODE_ENV !== "production" ? (
         <Card>
           <CardHeader>
             <div className="flex items-center gap-2 text-primary">
@@ -256,7 +258,7 @@ async function PanelSummaryMetrics({
             </Button>
           </CardFooter>
         </Card>
-      )}
+      ) : null}
     </>
   );
 }
@@ -272,8 +274,8 @@ async function ProtectedPanelContent() {
           Hoş geldiniz, {session.user.fullName}
         </h1>
         <p className="mt-2 max-w-prose text-sm leading-6 text-foreground-muted">
-          Oturumunuz ve işletme erişiminiz sunucuda doğrulandı. Sol menüden veya mobilde alt
-          gezinme çubuğundan çalışma alanları arasında geçiş yapabilirsiniz.
+          İşletmenize ait makineleri, arıza bildirimlerini ve bakım planlarını buradan takip
+          edebilirsiniz.
         </p>
       </header>
 

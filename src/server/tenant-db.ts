@@ -24,6 +24,7 @@ const TENANT_SCOPED_MODELS = new Set<string>([
   "FaultStatusHistory",
   "FaultMedia",
   "AiAnalysis",
+  "AiQuotaUsage",
   "MaintenanceLog",
   "MaintenancePlan",
   "Notification",
@@ -51,7 +52,7 @@ const UNIQUE_WHERE_OPERATIONS = new Set<string>([
   "upsert",
 ]);
 
-const BLOCKED_AUTH_MODELS = new Set<string>(["Account", "Verification"]);
+const BLOCKED_AUTH_MODELS = new Set<string>(["Account", "Verification", "RateLimit"]);
 
 function isPlainObject(value: unknown): value is JsonObject {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -116,6 +117,42 @@ function scopeUniqueWhere(existingWhere: unknown, organizationId: string): JsonO
   return nextWhere;
 }
 
+function assertNestedOrganizationOwnership(value: unknown, organizationId: string, depth = 0): void {
+  if (depth > 8 || value === null || value === undefined) {
+    return;
+  }
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      assertNestedOrganizationOwnership(item, organizationId, depth + 1);
+    }
+    return;
+  }
+  if (!isPlainObject(value)) {
+    return;
+  }
+
+  if (
+    "organizationId" in value &&
+    value.organizationId !== undefined &&
+    value.organizationId !== organizationId
+  ) {
+    throw new TenantIsolationError("İç içe kayıt verisinde başka bir işletme kimliği kullanılamaz.");
+  }
+
+  if ("organization" in value && isPlainObject(value.organization)) {
+    const connect = value.organization.connect;
+    if (isPlainObject(connect) && "id" in connect && connect.id !== organizationId) {
+      throw new TenantIsolationError("İç içe kayıtta başka bir işletmeye bağlantı kurulamaz.");
+    }
+  }
+
+  for (const nested of Object.values(value)) {
+    if (nested && typeof nested === "object") {
+      assertNestedOrganizationOwnership(nested, organizationId, depth + 1);
+    }
+  }
+}
+
 /**
  * Kayıt oluşturmada `organizationId` alanını zorunlu olarak mevcut kiracıya sabitler;
  * farklı bir `organizationId` veya `organization.connect.id` geçirilirse reddeder.
@@ -129,19 +166,9 @@ function enforceCreateData(data: unknown, organizationId: string): unknown {
     throw new TenantIsolationError("Kayıt oluşturma verisi geçersiz.");
   }
 
-  if (
-    "organizationId" in data &&
-    data.organizationId !== undefined &&
-    data.organizationId !== organizationId
-  ) {
-    throw new TenantIsolationError("Başka bir işletme adına kayıt oluşturulamaz.");
-  }
+  assertNestedOrganizationOwnership(data, organizationId);
 
   if ("organization" in data && isPlainObject(data.organization)) {
-    const connect = data.organization.connect;
-    if (isPlainObject(connect) && "id" in connect && connect.id !== organizationId) {
-      throw new TenantIsolationError("Başka bir işletmeye bağlı kayıt oluşturulamaz.");
-    }
     return {
       ...data,
       organization: {
@@ -176,6 +203,8 @@ function enforceUpdateData(data: unknown, organizationId: string): JsonObject {
     throw new TenantIsolationError("Kaydın işletme ilişkisi değiştirilemez.");
   }
 
+  assertNestedOrganizationOwnership(data, organizationId);
+
   return data;
 }
 
@@ -187,7 +216,12 @@ function scopeOrganizationArgs(
   args: JsonObject,
   organizationId: string
 ): JsonObject {
-  if (operation === "create" || operation === "createMany" || operation === "createManyAndReturn") {
+  if (
+    operation === "create" ||
+    operation === "createMany" ||
+    operation === "createManyAndReturn" ||
+    operation === "upsert"
+  ) {
     throw new TenantIsolationError("Kiracı istemcisi ile yeni işletme oluşturulamaz.");
   }
 
@@ -287,6 +321,14 @@ export function createTenantDb(organizationId: string) {
   return db.$extends({
     name: "tenant-isolation",
     query: {
+      $allOperations({ model, operation, args, query }) {
+        if (!model) {
+          throw new TenantIsolationError(
+            `Ham veritabanı işlemi kiracı katmanında engellendi: ${operation}`
+          );
+        }
+        return query(args);
+      },
       $allModels: {
         async $allOperations({ model, operation, args, query }) {
           if (!model) {

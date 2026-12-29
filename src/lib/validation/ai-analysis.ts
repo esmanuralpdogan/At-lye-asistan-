@@ -107,6 +107,9 @@ const ENERGY_HAZARD_PATTERN =
 const ALREADY_HAS_ISOLATION_PATTERN =
   /(enerjiyi\s+kes|elektriği\s+kes|şalteri\s+kapat|basıncı\s+boşalt|enerji\s+izolasyonu|loto)/i;
 
+const NEGATED_ISOLATION_PATTERN =
+  /(gerek\s+yok|gerekmez|kesmeden|kesmeyin|kapatmadan|kapatmayın|boşaltmadan|zorunlu\s+değil)/i;
+
 /**
  * Model çıktısı elektrik/basınç/yüksek risk içeriyorsa 'önce enerjiyi kes' uyarısının
  * güvenlik uyarıları listesinin ilk sırasında yer almasını garanti eder.
@@ -132,8 +135,10 @@ export function enforceMandatorySafetyWarnings(
     return output;
   }
 
-  const alreadyHasWarning = output.safetyWarnings.some((warning) =>
-    ALREADY_HAS_ISOLATION_PATTERN.test(warning)
+  const alreadyHasWarning = output.safetyWarnings.some(
+    (warning) =>
+      ALREADY_HAS_ISOLATION_PATTERN.test(warning) &&
+      !NEGATED_ISOLATION_PATTERN.test(warning)
   );
 
   if (alreadyHasWarning) {

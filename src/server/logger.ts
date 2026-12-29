@@ -80,7 +80,8 @@ export function redactSensitiveString(raw: string): string {
     .replace(
       /([?&](?:token|secret|key|password|code|email|auth)=)[^&\s#]+/gi,
       "$1[REDACTED]"
-    );
+    )
+    .replace(/(\/(?:davet|m)\/)[A-Za-z0-9_~.%-]+/gi, "$1[REDACTED]");
 
   if (scrubbed.length > MAX_STRING_LENGTH) {
     return `${scrubbed.slice(0, MAX_STRING_LENGTH)}…`;

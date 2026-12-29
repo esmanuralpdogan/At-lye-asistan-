@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
+import { resolveCanonicalAppUrl } from "@/server/app-url";
 
 export const INVITATION_TTL_DAYS = 7;
 
@@ -15,7 +16,7 @@ export function generateInvitationToken(): { rawToken: string; tokenHash: string
 }
 
 export function buildInvitationUrl(rawToken: string): string {
-  const baseUrl = (process.env.APP_URL ?? "http://localhost:3000").replace(/\/+$/, "");
+  const baseUrl = resolveCanonicalAppUrl();
   return `${baseUrl}/davet/${encodeURIComponent(rawToken)}`;
 }
 

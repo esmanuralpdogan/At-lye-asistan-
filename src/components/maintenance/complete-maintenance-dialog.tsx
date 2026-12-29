@@ -86,7 +86,7 @@ export function CompleteMaintenanceDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <form action={formAction} className="space-y-4">
+        <form action={formAction} noValidate className="space-y-4">
           <input type="hidden" name="planId" value={plan.id} />
 
           {state.status === "error" && state.message ? (
@@ -162,7 +162,15 @@ export function CompleteMaintenanceDialog({
                 value={performedAt}
                 onChange={(event) => setPerformedAt(event.target.value)}
                 aria-invalid={Boolean(state.fieldErrors?.performedAt)}
+                aria-describedby={
+                  state.fieldErrors?.performedAt?.[0] ? "complete-date-error" : undefined
+                }
               />
+              {state.fieldErrors?.performedAt?.[0] ? (
+                <p id="complete-date-error" role="alert" className="text-xs font-medium text-status-danger">
+                  {state.fieldErrors.performedAt[0]}
+                </p>
+              ) : null}
             </div>
           </div>
 
@@ -191,7 +199,16 @@ export function CompleteMaintenanceDialog({
                 placeholder="Örn. Hava filtresi (1 adet)"
                 value={replacedParts}
                 onChange={(event) => setReplacedParts(event.target.value)}
+                aria-invalid={Boolean(state.fieldErrors?.replacedParts)}
+                aria-describedby={
+                  state.fieldErrors?.replacedParts?.[0] ? "complete-parts-error" : undefined
+                }
               />
+              {state.fieldErrors?.replacedParts?.[0] ? (
+                <p id="complete-parts-error" role="alert" className="text-xs font-medium text-status-danger">
+                  {state.fieldErrors.replacedParts[0]}
+                </p>
+              ) : null}
             </div>
 
             <div className="space-y-1.5">
@@ -211,7 +228,7 @@ export function CompleteMaintenanceDialog({
                 aria-invalid={Boolean(state.fieldErrors?.cost)}
               />
               {state.fieldErrors?.cost?.[0] ? (
-                <p className="text-xs font-medium text-status-danger">
+                <p id="complete-cost-error" role="alert" className="text-xs font-medium text-status-danger">
                   {state.fieldErrors.cost[0]}
                 </p>
               ) : null}
@@ -233,8 +250,17 @@ export function CompleteMaintenanceDialog({
               placeholder="Ölçüm sonuçları, gözlemler veya bir sonraki bakım için notlar..."
               value={details}
               onChange={(event) => setDetails(event.target.value)}
+              aria-invalid={Boolean(state.fieldErrors?.details)}
+              aria-describedby={
+                state.fieldErrors?.details?.[0] ? "complete-details-error" : undefined
+              }
               className="w-full rounded-lg border border-input bg-surface px-3.5 py-2.5 text-base text-foreground shadow-2xs transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40"
             />
+            {state.fieldErrors?.details?.[0] ? (
+              <p id="complete-details-error" role="alert" className="text-xs font-medium text-status-danger">
+                {state.fieldErrors.details[0]}
+              </p>
+            ) : null}
           </div>
 
           <DialogFooter>

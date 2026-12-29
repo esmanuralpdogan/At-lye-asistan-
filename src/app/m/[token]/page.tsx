@@ -37,6 +37,7 @@ import { requireTenantSession } from "@/server/tenant-db";
 export const metadata: Metadata = {
   title: "Makine Hızlı Erişim (QR)",
   description: "QR kodu okutulan makinenin özeti ve hızlı arıza bildirimi ekranı.",
+  robots: { index: false, follow: false },
 };
 
 type MachineQrScanPageProps = {

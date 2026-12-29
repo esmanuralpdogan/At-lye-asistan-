@@ -222,34 +222,47 @@ export function FaultResolutionSection({
     formData.set("details", details);
     formData.set("replacedParts", replacedParts);
     formData.set("laborMinutes", laborMinutes);
-    formData.set("resolvedAt", resolvedAt);
+    const trimmedResolvedAt = resolvedAt.trim();
+    if (trimmedResolvedAt) {
+      const parsedLocal = new Date(trimmedResolvedAt);
+      formData.set(
+        "resolvedAt",
+        Number.isNaN(parsedLocal.getTime()) ? trimmedResolvedAt : parsedLocal.toISOString()
+      );
+    } else {
+      formData.set("resolvedAt", "");
+    }
     formData.set("markAsResolved", markAsResolved ? "true" : "false");
 
     startTransition(async () => {
-      const result = await saveFaultResolutionAction(
-        faultId,
-        INITIAL_ACTION_STATE,
-        formData
-      );
-      setActionState(result);
+      try {
+        const result = await saveFaultResolutionAction(
+          faultId,
+          INITIAL_ACTION_STATE,
+          formData
+        );
+        setActionState(result);
 
-      if (result.status === "success") {
-        try {
-          window.localStorage.removeItem(getDraftKey(faultId));
-        } catch {
-          // yoksay
+        if (result.status === "success") {
+          try {
+            window.localStorage.removeItem(getDraftKey(faultId));
+          } catch {
+            // yoksay
+          }
+          setSummary("");
+          setDetails("");
+          setReplacedParts("");
+          setLaborMinutes("30");
+          setResolvedAt("");
+          setResolveOverride(null);
+          setHasSavedDraftPrompt(false);
+          toast.success(result.message ?? "Çözüm kaydı eklendi.");
+          router.refresh();
+        } else if (result.status === "error" && result.message) {
+          toast.error(result.message);
         }
-        setSummary("");
-        setDetails("");
-        setReplacedParts("");
-        setLaborMinutes("30");
-        setResolvedAt("");
-        setResolveOverride(null);
-        setHasSavedDraftPrompt(false);
-        toast.success(result.message ?? "Çözüm kaydı eklendi.");
-        router.refresh();
-      } else if (result.status === "error" && result.message) {
-        toast.error(result.message);
+      } catch {
+        toast.error("Bağlantı kurulamadı. Bilgileriniz korundu; internetinizi kontrol edip tekrar deneyin.");
       }
     });
   }

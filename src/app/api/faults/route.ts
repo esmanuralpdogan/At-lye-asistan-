@@ -1,14 +1,16 @@
 import { revalidatePath } from "next/cache";
 import { after, NextResponse, type NextRequest } from "next/server";
-import { FaultCategory, FaultStatus, MachineStatus, MediaType } from "@/generated/prisma/enums";
+import { FaultStatus, MachineStatus, MediaType } from "@/generated/prisma/enums";
 import {
   faultReportFormSchema,
   MAX_FAULT_PHOTOS,
 } from "@/lib/validation/faults";
 import {
+  isClaudeApiConfigured,
   markAiAnalysisPending,
   runFaultAiAnalysis,
 } from "@/server/ai-analysis";
+import { isSameOriginMutationRequest } from "@/server/app-url";
 import { buildFaultMediaUrl } from "@/server/faults";
 import { invalidateAdminDashboardCache } from "@/server/dashboard-cache";
 import {
@@ -17,8 +19,7 @@ import {
   type ProcessedFaultImage,
 } from "@/server/image-processing";
 import { logger } from "@/server/logger";
-import { syncRecurringFaultFlagsForMachineCategory } from "@/server/machine-history";
-import { checkRateLimit } from "@/server/rate-limit";
+import { checkPersistentRateLimit } from "@/server/rate-limit";
 import { getServerSession } from "@/server/session";
 import {
   deletePrivateUpload,
@@ -29,6 +30,10 @@ import {
 import { createTenantDb } from "@/server/tenant-db";
 
 export const maxDuration = 60;
+
+const MAX_MULTIPART_BODY_BYTES =
+  process.env.VERCEL === "1" ? 4_500_000 : 27 * 1024 * 1024;
+const MAX_ORG_DB_MEDIA_BYTES = 100 * 1024 * 1024; // 100 MB/işletme veritabanı medya kotası
 
 function getFormString(formData: FormData, key: string): string {
   const value = formData.get(key);
@@ -55,6 +60,27 @@ function extractPhotoFiles(formData: FormData): File[] {
  *   `public/` dışındaki özel dizine kaydedilir.
  */
 export async function POST(request: NextRequest) {
+  if (!isSameOriginMutationRequest(request)) {
+    return NextResponse.json(
+      { error: "Geçersiz istek kaynağı." },
+      { status: 403, headers: { "Cache-Control": "no-store" } }
+    );
+  }
+
+  const contentLengthHeader = request.headers.get("content-length");
+  if (contentLengthHeader) {
+    const contentLength = Number.parseInt(contentLengthHeader, 10);
+    if (Number.isFinite(contentLength) && contentLength > MAX_MULTIPART_BODY_BYTES) {
+      return NextResponse.json(
+        {
+          error:
+            "Gönderilen fotoğraf boyutu izin verilen toplam sınırı aşıyor. Lütfen daha küçük veya daha az fotoğraf seçin.",
+        },
+        { status: 413, headers: { "Cache-Control": "no-store" } }
+      );
+    }
+  }
+
   const session = await getServerSession();
   if (!session) {
     return NextResponse.json(
@@ -65,10 +91,13 @@ export async function POST(request: NextRequest) {
 
   const organizationId = session.user.organizationId;
 
-  const rateCheck = checkRateLimit(`fault-create:${organizationId}:${session.user.id}`, {
-    max: 30,
-    windowMs: 15 * 60 * 1000,
-  });
+  const rateCheck = await checkPersistentRateLimit(
+    `fault-create:${organizationId}:${session.user.id}`,
+    {
+      max: 30,
+      windowMs: 15 * 60 * 1000,
+    }
+  );
 
   if (!rateCheck.allowed) {
     return NextResponse.json(
@@ -201,6 +230,25 @@ export async function POST(request: NextRequest) {
   // - "local" (VPS/yerel): `public/` dışındaki özel dizine yazar (veritabanı hatasında geri silinir)
   // - "database" (Vercel/sunucusuz): doğrudan PostgreSQL `fault_media.binary_data` sütununda saklar
   const storageDriver = getActiveStorageDriver();
+  if (storageDriver === "database" && processedImages.length > 0) {
+    const incomingBytes = processedImages.reduce(
+      (sum, item) => sum + item.image.sizeBytes,
+      0
+    );
+    const existingUsage = await tenantDb.faultMedia.aggregate({
+      where: { binaryData: { not: null } },
+      _sum: { sizeBytes: true },
+    });
+    if ((existingUsage._sum.sizeBytes ?? 0) + incomingBytes > MAX_ORG_DB_MEDIA_BYTES) {
+      return NextResponse.json(
+        {
+          error:
+            "İşletmenizin fotoğraf depolama kotası doldu. Lütfen yöneticinizle iletişime geçin.",
+        },
+        { status: 413, headers: { "Cache-Control": "no-store" } }
+      );
+    }
+  }
   const writtenStorageKeys: string[] = [];
   try {
     if (storageDriver === "local") {
@@ -272,11 +320,9 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    const isRecurring = await syncRecurringFaultFlagsForMachineCategory(
-      tenantDb,
-      machine.id,
-      createdFault.category ?? FaultCategory.OTHER
-    );
+    // Yeni arızalar başlangıçta OTHER kategorisinde açıldığı için yanlış pozitif
+    // üretmemek adına tekrar eden arıza senkronizasyonu sınıflandırılmış kategoride çalıştırılır.
+    const isRecurring = false;
 
     let updatedMachineStatus = machine.status;
     if (data.machineStopped && machine.status !== MachineStatus.FAULTY) {
@@ -294,15 +340,20 @@ export async function POST(request: NextRequest) {
     revalidatePath(`/m/${machine.qrToken}`);
     invalidateAdminDashboardCache(organizationId, "route");
 
-    // Yapay zekâ analizini arka planda başlat; yanıt beklemez ve analiz hatası arıza kaydını etkilemez
-    markAiAnalysisPending(organizationId, createdFault.id);
-    after(async () => {
-      await runFaultAiAnalysis({
-        organizationId,
-        faultId: createdFault.id,
-        requestedByUserId: session.user.id,
-      });
-    });
+    // Yapay zekâ servisi etkinse analizi arka planda atomik DB kilidiyle başlat
+    if (isClaudeApiConfigured()) {
+      const acquired = await markAiAnalysisPending(organizationId, createdFault.id);
+      if (acquired) {
+        after(async () => {
+          await runFaultAiAnalysis({
+            organizationId,
+            faultId: createdFault.id,
+            requestedByUserId: session.user.id,
+            lockAlreadyAcquired: true,
+          });
+        });
+      }
+    }
 
     return NextResponse.json(
       {

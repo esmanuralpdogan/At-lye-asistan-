@@ -360,7 +360,7 @@ async function AdminDashboardContent({ searchParams }: AdminDashboardPageProps) 
                         <td className="py-3 pr-4">
                           <Link
                             href={`/panel/makineler/${machine.machineId}`}
-                            className="group inline-flex flex-col focus-visible:outline-none"
+                            className="group inline-flex flex-col rounded-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
                           >
                             <span className="flex items-center gap-2 font-semibold text-foreground group-hover:text-primary group-hover:underline">
                               <span className="rounded border border-border bg-surface-muted px-1.5 py-0.5 font-mono text-xs">

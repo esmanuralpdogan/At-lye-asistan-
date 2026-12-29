@@ -1,20 +1,15 @@
 import { betterAuth } from "better-auth";
+import { APIError } from "better-auth/api";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { nextCookies } from "better-auth/next-js";
+import { resolveCanonicalAppUrl } from "@/server/app-url";
 import { db } from "@/server/db";
 import { sendPasswordResetEmail } from "@/server/email";
 import { logger } from "@/server/logger";
 
 const isProduction = process.env.NODE_ENV === "production";
 const isBuildPhase = process.env.NEXT_PHASE === "phase-production-build";
-const rawAppUrl =
-  process.env.APP_URL?.trim() ||
-  (process.env.VERCEL === "1" && process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim()
-    ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL.trim()}`
-    : process.env.VERCEL === "1" && process.env.VERCEL_URL?.trim()
-      ? `https://${process.env.VERCEL_URL.trim()}`
-      : "http://localhost:3000");
-const appUrl = rawAppUrl.replace(/\/+$/, "");
+const appUrl = resolveCanonicalAppUrl();
 const useSecureCookies = isProduction && appUrl.startsWith("https://");
 
 function getTrustedOrigins(): string[] {
@@ -59,6 +54,31 @@ export const auth = betterAuth({
   database: prismaAdapter(db, {
     provider: "postgresql",
   }),
+  databaseHooks: {
+    session: {
+      create: {
+        before: async (sessionData) => {
+          const userRecord = await db.user.findUnique({
+            where: { id: sessionData.userId },
+            select: {
+              isActive: true,
+              organization: {
+                select: { isActive: true },
+              },
+            },
+          });
+
+          if (!userRecord || !userRecord.isActive || !userRecord.organization.isActive) {
+            throw new APIError("FORBIDDEN", {
+              message: "Hesabınız veya işletmeniz aktif değil.",
+            });
+          }
+
+          return { data: sessionData };
+        },
+      },
+    },
+  },
   user: {
     fields: {
       name: "fullName",
@@ -104,6 +124,7 @@ export const auth = betterAuth({
   },
   rateLimit: {
     enabled: true,
+    storage: "database",
     window: 60,
     max: 60,
     customRules: {

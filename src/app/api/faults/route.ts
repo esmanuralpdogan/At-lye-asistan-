@@ -11,8 +11,9 @@ import {
   runFaultAiAnalysis,
 } from "@/server/ai-analysis";
 import { isSameOriginMutationRequest } from "@/server/app-url";
-import { buildFaultMediaUrl } from "@/server/faults";
 import { invalidateAdminDashboardCache } from "@/server/dashboard-cache";
+import { notifyFaultCreated } from "@/server/fault-notifications";
+import { buildFaultMediaUrl } from "@/server/faults";
 import {
   ImageUploadValidationError,
   validateAndProcessFaultImage,
@@ -333,8 +334,24 @@ export async function POST(request: NextRequest) {
       updatedMachineStatus = MachineStatus.FAULTY;
     }
 
+    await notifyFaultCreated(tenantDb, {
+      organizationId,
+      faultId: createdFault.id,
+      machineId: machine.id,
+      machineCode: machine.code,
+      machineName: machine.name,
+      faultTitle: createdFault.title,
+      priority: createdFault.priority,
+      machineStopped: createdFault.machineStopped,
+      reportedById: session.user.id,
+      reportedByName: session.user.fullName,
+    });
+
+    revalidatePath("/panel", "layout");
     revalidatePath("/panel");
     revalidatePath("/panel/arizalar");
+    revalidatePath("/panel/islerim");
+    revalidatePath("/panel/bildirimler");
     revalidatePath("/panel/makineler");
     revalidatePath(`/panel/makineler/${machine.id}`);
     revalidatePath(`/m/${machine.qrToken}`);

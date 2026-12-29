@@ -139,6 +139,7 @@ export type SerializedFaultDetail = SerializedFaultListItem & {
 
 export type AssignedFaultsSummary = {
   activeCount: number;
+  unassignedOpenCount: number;
   openAndInvestigatingCount: number;
   inProgressCount: number;
   resolvedCount: number;
@@ -401,14 +402,22 @@ export async function getAssignedFaultsPageData(
   userId: string,
   query: AssignedFaultsQuery
 ): Promise<AssignedFaultsPageResult> {
-  const where: Prisma.FaultWhereInput = {
-    assignedToId: userId,
-  };
+  const isUnassignedPool = query.durum === "havuz";
+  const where: Prisma.FaultWhereInput = isUnassignedPool
+    ? {
+        assignedToId: null,
+        status: { in: OPEN_FAULT_STATUSES },
+      }
+    : {
+        assignedToId: userId,
+      };
 
-  if (query.durum === "aktif") {
-    where.status = { in: OPEN_FAULT_STATUSES };
-  } else if (query.durum !== "tumu") {
-    where.status = query.durum;
+  if (query.durum !== "havuz") {
+    if (query.durum === "aktif") {
+      where.status = { in: OPEN_FAULT_STATUSES };
+    } else if (query.durum !== "tumu") {
+      where.status = query.durum;
+    }
   }
 
   if (query.aciliyet) {
@@ -426,12 +435,19 @@ export async function getAssignedFaultsPageData(
 
   const [
     totalFilteredCount,
+    unassignedOpenCount,
     openAndInvestigatingCount,
     inProgressCount,
     resolvedCount,
     closedCount,
   ] = await Promise.all([
     tenantDb.fault.count({ where }),
+    tenantDb.fault.count({
+      where: {
+        assignedToId: null,
+        status: { in: OPEN_FAULT_STATUSES },
+      },
+    }),
     tenantDb.fault.count({
       where: {
         assignedToId: userId,
@@ -542,6 +558,7 @@ export async function getAssignedFaultsPageData(
     currentPage,
     summary: {
       activeCount: openAndInvestigatingCount + inProgressCount,
+      unassignedOpenCount,
       openAndInvestigatingCount,
       inProgressCount,
       resolvedCount,

@@ -102,9 +102,10 @@ export function FaultWorkflowPanel({
   const [isStatusPending, startStatusTransition] = useTransition();
 
   const isClosed = currentStatus === FaultStatus.CLOSED;
+  const isAdmin = currentUserRole === UserRole.ADMIN;
   const isAssignedToMe = assignedTo?.id === currentUserId;
-  const canUnassign =
-    currentUserRole === UserRole.ADMIN || isAssignedToMe;
+  const isAssignedToOther = Boolean(assignedTo && assignedTo.id !== currentUserId);
+  const canUnassign = isAdmin || isAssignedToMe;
 
   const allowedNextStatuses = getAllowedNextStatuses(currentStatus);
   const primaryNextStatus = allowedNextStatuses[0] ?? null;
@@ -247,7 +248,7 @@ export function FaultWorkflowPanel({
             ) : null}
           </div>
 
-          {!isClosed && !isAssignedToMe ? (
+          {!isClosed && !isAssignedToMe && (isAdmin || !isAssignedToOther) ? (
             <Button
               type="button"
               variant="secondary"
@@ -265,55 +266,95 @@ export function FaultWorkflowPanel({
             </Button>
           ) : null}
 
-          <div className="space-y-2">
-            <label
-              htmlFor="fault-assignee-select"
-              className="block text-xs font-medium text-foreground-muted"
-            >
-              Sorumlu Teknisyen
-            </label>
-            <select
-              id="fault-assignee-select"
-              value={selectedAssigneeId}
-              onChange={(event) => setSelectedAssigneeId(event.target.value)}
-              disabled={isClosed || isAssignPending || isStatusPending}
-              className="flex min-h-11 w-full rounded-lg border border-input bg-surface px-3 py-2 text-base text-foreground shadow-2xs outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40 disabled:cursor-not-allowed disabled:opacity-60 sm:text-sm"
-            >
-              <option value="" disabled={!canUnassign && assignedTo !== null}>
-                Atanmadı
-              </option>
-              {technicians.map((tech) => (
-                <option key={tech.id} value={tech.id}>
-                  {tech.fullName} ({USER_ROLE_LABELS[tech.role]})
-                </option>
-              ))}
-            </select>
-
-            {!isClosed ? (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() =>
-                  handleSaveAssignment(selectedAssigneeId ? selectedAssigneeId : null)
-                }
-                disabled={
-                  isAssignPending ||
-                  isStatusPending ||
-                  selectedAssigneeId === (assignedTo?.id ?? "")
-                }
-                className="w-full"
+          {isAdmin ? (
+            <div className="space-y-2">
+              <label
+                htmlFor="fault-assignee-select"
+                className="block text-xs font-medium text-foreground-muted"
               >
-                {isAssignPending ? (
+                Sorumlu Teknisyen (Yönetici Ataması)
+              </label>
+              <select
+                id="fault-assignee-select"
+                value={selectedAssigneeId}
+                onChange={(event) => setSelectedAssigneeId(event.target.value)}
+                disabled={isClosed || isAssignPending || isStatusPending}
+                className="flex min-h-11 w-full rounded-lg border border-input bg-surface px-3 py-2 text-base text-foreground shadow-2xs outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40 disabled:cursor-not-allowed disabled:opacity-60 sm:text-sm"
+              >
+                <option value="" disabled={!canUnassign && assignedTo !== null}>
+                  Atanmadı (Havuz)
+                </option>
+                {technicians.map((tech) => (
+                  <option key={tech.id} value={tech.id}>
+                    {tech.fullName} ({USER_ROLE_LABELS[tech.role]})
+                  </option>
+                ))}
+              </select>
+
+              {!isClosed ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() =>
+                    handleSaveAssignment(selectedAssigneeId ? selectedAssigneeId : null)
+                  }
+                  disabled={
+                    isAssignPending ||
+                    isStatusPending ||
+                    selectedAssigneeId === (assignedTo?.id ?? "")
+                  }
+                  className="w-full"
+                >
+                  {isAssignPending ? (
+                    <>
+                      <Loader2 aria-hidden="true" className="size-4 motion-safe:animate-spin" />
+                      <span>Kaydediliyor...</span>
+                    </>
+                  ) : (
+                    <span>Atamayı Güncelle</span>
+                  )}
+                </Button>
+              ) : null}
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <p className="rounded-lg border border-border bg-surface-muted/60 px-3 py-2.5 text-sm text-foreground">
+                {assignedTo ? (
                   <>
-                    <Loader2 aria-hidden="true" className="size-4 motion-safe:animate-spin" />
-                    <span>Kaydediliyor...</span>
+                    Sorumlu: <strong>{assignedTo.fullName}</strong>
+                    {isAssignedToOther ? (
+                      <span className="mt-1 block text-xs text-foreground-muted">
+                        Başka bir teknisyenin atamasını yalnızca yönetici değiştirebilir.
+                      </span>
+                    ) : null}
                   </>
                 ) : (
-                  <span>Atamayı Güncelle</span>
+                  <span className="text-foreground-muted">
+                    Henüz teknisyen atanmadı (havuzda bekliyor).
+                  </span>
                 )}
-              </Button>
-            ) : null}
-          </div>
+              </p>
+
+              {!isClosed && isAssignedToMe ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => handleSaveAssignment(null)}
+                  disabled={isAssignPending || isStatusPending}
+                  className="w-full"
+                >
+                  {isAssignPending ? (
+                    <>
+                      <Loader2 aria-hidden="true" className="size-4 motion-safe:animate-spin" />
+                      <span>Güncelleniyor...</span>
+                    </>
+                  ) : (
+                    <span>Atamayı Bırak (Havuza İade Et)</span>
+                  )}
+                </Button>
+              ) : null}
+            </div>
+          )}
         </section>
 
         {/* 2. Arıza Kategorisi (Tekrar Eden Arıza ve Raporlama İçin) */}

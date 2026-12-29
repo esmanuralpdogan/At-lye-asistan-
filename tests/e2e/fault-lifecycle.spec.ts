@@ -100,7 +100,7 @@ test.describe("Uçtan uca arıza yaşam döngüsü (Giriş -> Bildir -> Analiz -
 
     await operatorContext.close();
 
-    // 2. Teknisyen girişi: inceleme -> çözüm -> kapatma akışı
+    // 2. Teknisyen girişi: doğrudan Teknisyen İş Kuyruğuna düşer, havuzda yeni arızayı ve bildirimi görür
     const techContext = await browser.newContext({
       viewport: { width: 1280, height: 900 },
     });
@@ -110,7 +110,23 @@ test.describe("Uçtan uca arıza yaşam döngüsü (Giriş -> Bildir -> Analiz -
     await techPage.fill("#login-email", TECH_EMAIL);
     await techPage.fill("#login-password", DEMO_PASSWORD);
     await techPage.getByRole("button", { name: "Giriş Yap" }).click();
-    await expect(techPage).toHaveURL(/\/panel$/);
+    await expect(techPage).toHaveURL(/\/panel\/islerim$/);
+
+    // Operatörün girdiği arıza otomatik olarak Gelen Yeni Arızalar (Havuz) sekmesine düşmüş olmalı
+    await techPage.goto("/panel/islerim?durum=havuz");
+    await expect(techPage.getByText(faultTitle)).toBeVisible({ timeout: 15_000 });
+
+    // Teknisyen için otomatik FAULT_CREATED uygulama içi bildirimi oluşmuş olmalı
+    const notifRes = await techPage.request.get("/api/notifications?limit=10");
+    expect(notifRes.status()).toBe(200);
+    const notifPayload = (await notifRes.json()) as {
+      items: Array<{ type: string; faultId: string | null }>;
+    };
+    expect(
+      notifPayload.items.some(
+        (item) => item.type === "FAULT_CREATED" && item.faultId === faultId
+      )
+    ).toBe(true);
 
     await techPage.goto(`/panel/arizalar/${faultId}`);
     await expect(techPage.getByRole("heading", { name: faultTitle })).toBeVisible();

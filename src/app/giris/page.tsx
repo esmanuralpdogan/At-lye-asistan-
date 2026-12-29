@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { UserRole } from "@/generated/prisma/enums";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { FormAlert } from "@/components/auth/form-alert";
 import { LoginForm } from "@/components/auth/login-form";
@@ -20,10 +21,13 @@ type LoginPageProps = {
 async function LoginContent({ searchParams }: LoginPageProps) {
   const session = await getServerSession();
   const params = await searchParams;
+  const hasExplicitNext = Boolean(params.next?.trim());
   const safeNext = sanitizeRedirectPath(params.next);
 
   if (session) {
-    redirect(safeNext);
+    const defaultTarget =
+      session.user.role === UserRole.TECHNICIAN ? "/panel/islerim" : "/panel";
+    redirect(hasExplicitNext ? safeNext : defaultTarget);
   }
 
   const isFromMachineQr = safeNext.startsWith("/m/");

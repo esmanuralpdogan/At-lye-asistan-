@@ -207,6 +207,7 @@ export type FaultListQuery = z.output<typeof faultListQuerySchema>;
 
 export const assignedFaultsStatusFilterSchema = z.enum([
   "aktif",
+  "havuz",
   "tumu",
   FaultStatus.OPEN,
   FaultStatus.INVESTIGATING,

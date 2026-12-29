@@ -22,6 +22,7 @@ import {
   sanitizeRedirectPath,
 } from "@/lib/validation/auth";
 import {
+  assignedFaultsQuerySchema,
   faultReportFormSchema,
   faultResolutionFormSchema,
   updateFaultCategorySchema,
@@ -237,6 +238,12 @@ describe("Makine ve arıza Zod şemaları", () => {
         category: "INVALID_CAT",
       }).success
     ).toBe(false);
+  });
+
+  it("assignedFaultsQuerySchema gelen yeni arızalar havuzu (havuz) sekmesini destekler", () => {
+    expect(assignedFaultsQuerySchema.parse({ durum: "havuz" }).durum).toBe("havuz");
+    expect(assignedFaultsQuerySchema.parse({ durum: "aktif" }).durum).toBe("aktif");
+    expect(assignedFaultsQuerySchema.parse({ durum: "gecersiz" }).durum).toBe("aktif");
   });
 });
 

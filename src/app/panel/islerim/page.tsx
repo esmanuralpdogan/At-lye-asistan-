@@ -18,6 +18,7 @@ import {
   Wrench,
 } from "lucide-react";
 import { FaultStatus, UserRole } from "@/generated/prisma/enums";
+import { ClaimFaultButton } from "@/components/faults/claim-fault-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -56,7 +57,8 @@ const STATUS_TABS: ReadonlyArray<{
   value: AssignedFaultsStatusFilter;
   label: string;
 }> = [
-  { value: "aktif", label: "Aktif İşlerim" },
+  { value: "aktif", label: "Bana Atananlar" },
+  { value: "havuz", label: "Gelen Yeni Arızalar (Havuz)" },
   { value: FaultStatus.OPEN, label: FAULT_STATUS_LABELS[FaultStatus.OPEN] },
   { value: FaultStatus.INVESTIGATING, label: FAULT_STATUS_LABELS[FaultStatus.INVESTIGATING] },
   { value: FaultStatus.IN_PROGRESS, label: FAULT_STATUS_LABELS[FaultStatus.IN_PROGRESS] },
@@ -114,6 +116,7 @@ async function MyJobsContent({ searchParams }: MyJobsPageProps) {
   );
 
   const data = await getAssignedFaultsPageData(tenantDb, session.user.id, query);
+  const isPoolView = query.durum === "havuz";
   const hasSecondaryFilters = Boolean(query.q || query.aciliyet || query.durum !== "aktif");
 
   return (
@@ -127,19 +130,25 @@ async function MyJobsContent({ searchParams }: MyJobsPageProps) {
             </span>
           </div>
           <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
-            Bana Atanan İşler
+            {isPoolView ? "Gelen Yeni Arızalar (Havuz)" : "Bana Atanan İşler"}
           </h1>
           <p className="text-sm leading-6 text-foreground-muted">
-            Üzerinize atanan arızaları duruma göre takip edin, tek ekrandan çözüm kaydı girip
-            kapatın.
+            {isPoolView
+              ? "Operatörlerin bildirdiği ve henüz teknisyen atanmamış açık arızalar buraya düşer; tek dokunuşla üzerinize alabilirsiniz."
+              : "Üzerinize atanan arızaları duruma göre takip edin, yeni gelen arızaları havuz sekmesinden üzerinize alın."}
           </p>
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <Button asChild variant="outline" size="lg" className="w-full sm:w-auto">
-            <Link href="/panel/arizalar?atama=atanmamis">
+          <Button
+            asChild
+            variant={isPoolView ? "default" : "outline"}
+            size="lg"
+            className="w-full sm:w-auto"
+          >
+            <Link href="/panel/islerim?durum=havuz">
               <TriangleAlert aria-hidden="true" className="size-4" />
-              <span>Atanmamış Arızalar</span>
+              <span>Gelen Arıza Havuzu ({data.summary.unassignedOpenCount})</span>
             </Link>
           </Button>
           <Button asChild variant="secondary" size="lg" className="w-full sm:w-auto">
@@ -151,8 +160,25 @@ async function MyJobsContent({ searchParams }: MyJobsPageProps) {
       </header>
 
       {/* Özet Göstergeler */}
-      <section aria-label="Bana atanan işler özeti">
-        <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <section aria-label="Teknisyen iş özeti">
+        <dl className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+          <Link
+            href="/panel/islerim?durum=havuz"
+            className={`block rounded-xl border p-4 shadow-xs transition-colors ${
+              data.summary.unassignedOpenCount > 0
+                ? "border-status-danger/40 bg-status-danger-subtle/35 hover:border-status-danger"
+                : "border-border bg-surface hover:border-primary/40"
+            }`}
+          >
+            <dt className="flex items-center gap-1.5 text-xs font-semibold text-foreground-muted">
+              <TriangleAlert aria-hidden="true" className="size-4 text-status-danger" />
+              <span>Gelen Yeni (Havuz)</span>
+            </dt>
+            <dd className="mt-2 font-mono text-2xl font-semibold text-foreground">
+              {data.summary.unassignedOpenCount}
+            </dd>
+          </Link>
+
           <div className="rounded-xl border border-border bg-surface p-4 shadow-xs">
             <dt className="flex items-center gap-1.5 text-xs font-semibold text-foreground-muted">
               <Search aria-hidden="true" className="size-4 text-status-info" />
@@ -199,6 +225,12 @@ async function MyJobsContent({ searchParams }: MyJobsPageProps) {
       <nav aria-label="Duruma göre iş filtresi" className="flex flex-wrap gap-2">
         {STATUS_TABS.map((tab) => {
           const isActive = query.durum === tab.value;
+          const badgeCount =
+            tab.value === "havuz"
+              ? data.summary.unassignedOpenCount
+              : tab.value === "aktif"
+                ? data.summary.activeCount
+                : null;
           return (
             <Link
               key={tab.value}
@@ -208,13 +240,26 @@ async function MyJobsContent({ searchParams }: MyJobsPageProps) {
                 aciliyet: query.aciliyet,
               })}
               aria-current={isActive ? "page" : undefined}
-              className={`inline-flex min-h-11 items-center rounded-lg border px-3.5 py-2 text-sm font-semibold transition-colors ${
+              className={`inline-flex min-h-11 items-center gap-1.5 rounded-lg border px-3.5 py-2 text-sm font-semibold transition-colors ${
                 isActive
                   ? "border-primary bg-primary text-primary-foreground shadow-2xs"
                   : "border-border bg-surface text-foreground-muted hover:border-primary/40 hover:text-foreground"
               }`}
             >
-              {tab.label}
+              <span>{tab.label}</span>
+              {badgeCount !== null ? (
+                <span
+                  className={`rounded-full px-1.5 py-0.5 font-mono text-xs font-bold ${
+                    isActive
+                      ? "bg-primary-foreground/20 text-primary-foreground"
+                      : tab.value === "havuz" && badgeCount > 0
+                        ? "bg-destructive text-destructive-foreground"
+                        : "bg-surface-muted text-foreground"
+                  }`}
+                >
+                  {badgeCount}
+                </span>
+              ) : null}
             </Link>
           );
         })}
@@ -298,23 +343,33 @@ async function MyJobsContent({ searchParams }: MyJobsPageProps) {
         <EmptyState
           icon={ClipboardCheck}
           title={
-            query.durum === "aktif" && !query.q && !query.aciliyet
-              ? "Üzerinize atanmış aktif iş bulunmuyor"
-              : "Bu filtrede size atanmış iş bulunamadı"
+            isPoolView
+              ? "Havuzda bekleyen atanmamış arıza yok"
+              : query.durum === "aktif" && !query.q && !query.aciliyet
+                ? "Üzerinize atanmış aktif iş bulunmuyor"
+                : "Bu filtrede iş bulunamadı"
           }
           description={
-            query.durum === "aktif" && !query.q && !query.aciliyet
-              ? "Atanmamış açık arızaları inceleyip tek dokunuşla üzerinize alabilirsiniz."
-              : "Farklı bir durum sekmesi seçebilir veya tüm atanmış işlerinizi görüntüleyebilirsiniz."
+            isPoolView
+              ? "Operatörler yeni bir arıza bildirdiğinde bu sekmeye ve bildirim ziline anında düşer."
+              : query.durum === "aktif" && !query.q && !query.aciliyet
+                ? "Gelen yeni arızalar havuzundan açık bir kaydı tek dokunuşla üzerinize alabilirsiniz."
+                : "Farklı bir durum sekmesi seçebilir veya tüm atanmış işlerinizi görüntüleyebilirsiniz."
           }
           action={
             <div className="flex flex-wrap justify-center gap-2.5">
-              <Button asChild size="lg">
-                <Link href="/panel/arizalar?atama=atanmamis">
-                  <TriangleAlert aria-hidden="true" className="size-4" />
-                  <span>Atanmamış Arızaları Gör</span>
-                </Link>
-              </Button>
+              {!isPoolView ? (
+                <Button asChild size="lg">
+                  <Link href="/panel/islerim?durum=havuz">
+                    <TriangleAlert aria-hidden="true" className="size-4" />
+                    <span>Gelen Yeni Arızalar ({data.summary.unassignedOpenCount})</span>
+                  </Link>
+                </Button>
+              ) : (
+                <Button asChild size="lg">
+                  <Link href="/panel/islerim">Bana Atanan İşlere Dön</Link>
+                </Button>
+              )}
               {query.durum !== "tumu" ? (
                 <Button asChild variant="outline" size="lg">
                   <Link href="/panel/islerim?durum=tumu">Tüm İşlerimi Göster</Link>
@@ -326,13 +381,15 @@ async function MyJobsContent({ searchParams }: MyJobsPageProps) {
       ) : (
         <div className="space-y-3">
           {data.faults.map((fault) => (
-            <Link
+            <article
               key={fault.id}
-              href={`/panel/arizalar/${fault.id}`}
-              className="block rounded-xl border border-border bg-surface p-4 shadow-xs transition-colors hover:border-primary/45 hover:bg-surface-muted/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:p-5"
+              className="rounded-xl border border-border bg-surface p-4 shadow-xs transition-colors hover:border-primary/45 sm:p-5"
             >
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                <div className="min-w-0 flex-1 space-y-2">
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                <Link
+                  href={`/panel/arizalar/${fault.id}`}
+                  className="block min-w-0 flex-1 space-y-2 rounded-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                >
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="rounded-md border border-border bg-surface-muted px-2 py-0.5 font-mono text-xs font-semibold text-foreground">
                       {fault.machine.code}
@@ -361,7 +418,7 @@ async function MyJobsContent({ searchParams }: MyJobsPageProps) {
                   </div>
 
                   <div>
-                    <h2 className="text-base font-semibold text-foreground sm:text-lg">
+                    <h2 className="text-base font-semibold text-foreground hover:text-primary sm:text-lg">
                       {fault.title}
                     </h2>
                     <p className="mt-1 line-clamp-2 text-sm leading-6 text-foreground-muted">
@@ -385,9 +442,21 @@ async function MyJobsContent({ searchParams }: MyJobsPageProps) {
                       </span>
                     ) : null}
                   </div>
-                </div>
+                </Link>
+
+                {isPoolView ? (
+                  <div className="flex flex-col gap-2 sm:items-end">
+                    <ClaimFaultButton
+                      faultId={fault.id}
+                      currentUserId={session.user.id}
+                    />
+                    <Button asChild variant="outline" size="sm" className="w-full sm:w-auto">
+                      <Link href={`/panel/arizalar/${fault.id}`}>Detayı İncele</Link>
+                    </Button>
+                  </div>
+                ) : null}
               </div>
-            </Link>
+            </article>
           ))}
 
           {/* Sayfalama */}

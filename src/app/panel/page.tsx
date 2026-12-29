@@ -66,6 +66,7 @@ async function PanelSummaryMetrics({
     machineCount,
     openFaultCount,
     myAssignedActiveCount,
+    unassignedActiveCount,
     activeUserCount,
     maintenanceSummary,
   ] = await Promise.all([
@@ -81,6 +82,16 @@ async function PanelSummaryMetrics({
       ? tenantDb.fault.count({
           where: {
             assignedToId: session.user.id,
+            status: {
+              in: [FaultStatus.OPEN, FaultStatus.INVESTIGATING, FaultStatus.IN_PROGRESS],
+            },
+          },
+        })
+      : Promise.resolve(null),
+    canManageWorkflow
+      ? tenantDb.fault.count({
+          where: {
+            assignedToId: null,
             status: {
               in: [FaultStatus.OPEN, FaultStatus.INVESTIGATING, FaultStatus.IN_PROGRESS],
             },
@@ -124,6 +135,18 @@ async function PanelSummaryMetrics({
                 <strong className="font-mono text-base text-primary">
                   {myAssignedActiveCount}
                 </strong>
+                {unassignedActiveCount !== null ? (
+                  <>
+                    {" "}
+                    ·{" "}
+                    <Link
+                      href="/panel/islerim?durum=havuz"
+                      className="font-semibold text-status-danger underline-offset-2 hover:underline"
+                    >
+                      {unassignedActiveCount} atanmamış (havuz)
+                    </Link>
+                  </>
+                ) : null}
               </p>
             ) : null}
             <p className="text-sm text-foreground-muted">

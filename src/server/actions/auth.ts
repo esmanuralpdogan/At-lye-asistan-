@@ -170,6 +170,7 @@ export async function loginAction(
 ): Promise<AuthActionState> {
   const emailRaw = getStringField(formData, "email");
   const nextRaw = getStringField(formData, "next");
+  const hasExplicitNext = nextRaw.trim().length > 0;
   const safeNext = sanitizeRedirectPath(nextRaw);
 
   const requestHeaders = await headers();
@@ -224,11 +225,13 @@ export async function loginAction(
     };
   }
 
+  let loggedInRole: UserRole = UserRole.OPERATOR;
   try {
     const user = await db.user.findUnique({
       where: { email },
       select: {
         id: true,
+        role: true,
         isActive: true,
         organization: { select: { isActive: true } },
       },
@@ -243,6 +246,8 @@ export async function loginAction(
         values: { email },
       };
     }
+
+    loggedInRole = user.role;
 
     await auth.api.signInEmail({
       body: { email, password },
@@ -278,7 +283,9 @@ export async function loginAction(
     };
   }
 
-  redirect(safeNext);
+  const defaultDestination =
+    loggedInRole === UserRole.TECHNICIAN ? "/panel/islerim" : "/panel";
+  redirect(hasExplicitNext ? safeNext : defaultDestination);
 }
 
 export async function logoutAction(): Promise<void> {

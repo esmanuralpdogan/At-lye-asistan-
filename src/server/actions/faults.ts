@@ -37,6 +37,10 @@ import {
 import { AuthorizationError } from "@/server/authorization";
 import { db } from "@/server/db";
 import { invalidateAdminDashboardCache } from "@/server/dashboard-cache";
+import {
+  notifyFaultAssigned,
+  notifyFaultStatusChanged,
+} from "@/server/fault-notifications";
 import { logger } from "@/server/logger";
 import { syncRecurringFaultFlagsForMachineCategory } from "@/server/machine-history";
 import { checkPersistentRateLimit } from "@/server/rate-limit";
@@ -92,10 +96,12 @@ function revalidateFaultWorkflowPaths(params: {
   machineId?: string;
   machineQrToken?: string;
 }): void {
+  revalidatePath("/panel", "layout");
   revalidatePath("/panel");
   revalidatePath("/panel/arizalar");
   revalidatePath(`/panel/arizalar/${params.faultId}`);
   revalidatePath("/panel/islerim");
+  revalidatePath("/panel/bildirimler");
   if (params.machineId) {
     revalidatePath("/panel/makineler");
     revalidatePath(`/panel/makineler/${params.machineId}`);
@@ -195,11 +201,12 @@ export async function assignFaultTechnicianAction(rawInput: {
       where: { id: faultId },
       select: {
         id: true,
+        title: true,
         status: true,
         assignedToId: true,
         machineId: true,
         machine: {
-          select: { qrToken: true },
+          select: { code: true, name: true, qrToken: true },
         },
       },
     });
@@ -248,6 +255,24 @@ export async function assignFaultTechnicianAction(rawInput: {
       };
     }
 
+    // Rol bazlı atama kuralı:
+    // - ADMIN: herhangi bir aktif teknisyen/yöneticiye atayabilir veya atamayı değiştirebilir.
+    // - TECHNICIAN: yalnızca atanmamış işi kendi üzerine alabilir; başkasının işini devralamaz veya başkasına atayamaz.
+    if (session.user.role !== UserRole.ADMIN) {
+      if (assigneeId !== session.user.id) {
+        return {
+          status: "error",
+          message: "Başka bir teknisyene atama yalnızca yönetici tarafından yapılabilir.",
+        };
+      }
+      if (fault.assignedToId && fault.assignedToId !== session.user.id) {
+        return {
+          status: "error",
+          message: "Bu arıza başka bir teknisyene atanmış durumda. Atama değişikliği için yönetici yetkisi gerekir.",
+        };
+      }
+    }
+
     const targetUser = await tenantDb.user.findUnique({
       where: { id: assigneeId },
       select: {
@@ -285,6 +310,18 @@ export async function assignFaultTechnicianAction(rawInput: {
     await tenantDb.fault.update({
       where: { id: fault.id },
       data: { assignedToId: targetUser.id },
+    });
+
+    await notifyFaultAssigned(tenantDb, {
+      organizationId: session.user.organizationId,
+      faultId: fault.id,
+      machineId: fault.machineId,
+      machineCode: fault.machine.code,
+      machineName: fault.machine.name,
+      faultTitle: fault.title,
+      assigneeId: targetUser.id,
+      assignedById: session.user.id,
+      assignedByName: session.user.fullName,
     });
 
     revalidateFaultWorkflowPaths({
@@ -362,16 +399,20 @@ export async function updateFaultStatusAction(rawInput: {
         where: { id: faultId },
         select: {
           id: true,
+          title: true,
           status: true,
           startedAt: true,
           resolvedAt: true,
           closedAt: true,
           downtimeMinutes: true,
           machineStopped: true,
+          reportedById: true,
           assignedToId: true,
           machineId: true,
           machine: {
             select: {
+              code: true,
+              name: true,
               status: true,
               qrToken: true,
               hourlyDowntimeCost: true,
@@ -511,6 +552,20 @@ export async function updateFaultStatusAction(rawInput: {
       machineStopped: fault.machineStopped,
     });
 
+    await notifyFaultStatusChanged(tenantDb, {
+      organizationId,
+      faultId: fault.id,
+      machineId: fault.machineId,
+      machineCode: fault.machine.code,
+      machineName: fault.machine.name,
+      faultTitle: fault.title,
+      toStatus: targetStatus,
+      changedById: session.user.id,
+      changedByName: session.user.fullName,
+      reportedById: fault.reportedById,
+      assignedToId: nextAssignedToId,
+    });
+
     revalidateFaultWorkflowPaths({
       organizationId,
       faultId: fault.id,
@@ -624,13 +679,17 @@ export async function saveFaultResolutionAction(
         where: { id: data.faultId },
         select: {
           id: true,
+          title: true,
           status: true,
           startedAt: true,
           machineStopped: true,
+          reportedById: true,
           assignedToId: true,
           machineId: true,
           machine: {
             select: {
+              code: true,
+              name: true,
               status: true,
               qrToken: true,
               hourlyDowntimeCost: true,
@@ -753,6 +812,20 @@ export async function saveFaultResolutionAction(
         currentMachineStatus: fault.machine.status,
         nextFaultStatus: FaultStatus.RESOLVED,
         machineStopped: fault.machineStopped,
+      });
+
+      await notifyFaultStatusChanged(tenantDb, {
+        organizationId,
+        faultId: fault.id,
+        machineId: fault.machineId,
+        machineCode: fault.machine.code,
+        machineName: fault.machine.name,
+        faultTitle: fault.title,
+        toStatus: FaultStatus.RESOLVED,
+        changedById: session.user.id,
+        changedByName: session.user.fullName,
+        reportedById: fault.reportedById,
+        assignedToId: fault.assignedToId ?? session.user.id,
       });
 
       revalidateFaultWorkflowPaths({

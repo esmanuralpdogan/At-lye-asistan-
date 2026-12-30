@@ -21,10 +21,12 @@ Yapay Zekâ Operatörlüğü Programı
 
 Küçük atölyelerde makine arızaları kâğıt ve WhatsApp ile takip ediliyor. Atölye Asistanı, operatörün arızayı fotoğraf veya sesle bildirmesini, yapay zekânın arızayı analiz edip çözüm önermesini ve yöneticinin duruş süresini ve maliyeti panelden izlemesini sağlar.
 
-Ayrıntılı anlatım için: [PROJE_MAKALESI.md](PROJE_MAKALESI.md)
+Ayrıntılı anlatım için: [PROJE_MAKALESI.md](PROJE_MAKALESI.md)  
+Adım adım kullanım rehberi için: [KULLANIM_KILAVUZU.md](KULLANIM_KILAVUZU.md)
 
 ## Teknik Dokümanlar
 
+- [Uygulama Kullanım Kılavuzu](KULLANIM_KILAVUZU.md)
 - [Canlı Dağıtım, Alan Adı ve SSL Rehberi (Vercel + VPS)](docs/canli-dagitim.md)
 - [Production Hazırlığı ve Veritabanı Yedekleme Planı](docs/yedekleme-ve-production.md)
 - [Test, Güvenlik ve Performans Raporu](docs/test-raporu.md)

@@ -4,21 +4,23 @@ import { useActionState, useState } from "react";
 import { KeyRound, ShieldCheck, Wrench } from "lucide-react";
 import { FormAlert } from "@/components/auth/form-alert";
 import { PasswordField } from "@/components/auth/password-field";
+import type { RegisterTab, TechnicianRegisterMode } from "@/lib/validation/auth";
 import { type AuthActionState, registerAction } from "@/server/actions/auth";
 import { acceptInvitationAction } from "@/server/actions/invitations";
 
 const initialState: AuthActionState = { status: "idle" };
 
-type AccountTab = "ADMIN" | "TECHNICIAN";
-type TechnicianMode = "NEW_ACCOUNT" | "INVITE_JOIN";
-
 type RegisterFormProps = {
-  initialTab?: AccountTab;
+  initialTab?: RegisterTab;
+  initialTechMode?: TechnicianRegisterMode;
 };
 
-export function RegisterForm({ initialTab = "ADMIN" }: RegisterFormProps) {
-  const [activeTab, setActiveTab] = useState<AccountTab>(initialTab);
-  const [techMode, setTechMode] = useState<TechnicianMode>("NEW_ACCOUNT");
+export function RegisterForm({
+  initialTab = "ADMIN",
+  initialTechMode = "NEW_ACCOUNT",
+}: RegisterFormProps) {
+  const [activeTab, setActiveTab] = useState<RegisterTab>(initialTab);
+  const [techMode, setTechMode] = useState<TechnicianRegisterMode>(initialTechMode);
   const [registerState, registerFormAction, registerPending] = useActionState(
     registerAction,
     initialState
@@ -78,9 +80,15 @@ export function RegisterForm({ initialTab = "ADMIN" }: RegisterFormProps) {
       {/* Teknisyen Alt Modu: Yeni Hesap mı, Mevcut Atölyeye Davetle Katılım mı? */}
       {isTechnicianTab ? (
         <div className="space-y-2 rounded-xl border border-border bg-surface-muted/45 p-3">
-          <div className="grid grid-cols-2 gap-1.5">
+          <div
+            role="tablist"
+            aria-label="Teknisyen kayıt yöntemi"
+            className="grid grid-cols-2 gap-1.5"
+          >
             <button
               type="button"
+              role="tab"
+              aria-selected={techMode === "NEW_ACCOUNT"}
               onClick={() => setTechMode("NEW_ACCOUNT")}
               className={`min-h-11 rounded-lg border px-2.5 py-2 text-xs font-semibold transition-colors ${
                 techMode === "NEW_ACCOUNT"
@@ -92,6 +100,8 @@ export function RegisterForm({ initialTab = "ADMIN" }: RegisterFormProps) {
             </button>
             <button
               type="button"
+              role="tab"
+              aria-selected={techMode === "INVITE_JOIN"}
               onClick={() => setTechMode("INVITE_JOIN")}
               className={`inline-flex min-h-11 items-center justify-center gap-1 rounded-lg border px-2.5 py-2 text-xs font-semibold transition-colors ${
                 techMode === "INVITE_JOIN"
@@ -105,7 +115,7 @@ export function RegisterForm({ initialTab = "ADMIN" }: RegisterFormProps) {
           </div>
           <p className="text-xs leading-5 text-foreground-muted">
             {isInviteJoin
-              ? "İşletme yöneticinizin paylaştığı tek kullanımlık davet bağlantısını veya kodunu girerek mevcut atölyeye doğrudan teknisyen olarak katılın."
+              ? "İşletme yöneticinizin paylaştığı tek kullanımlık davet bağlantısını veya kodunu girerek mevcut atölyeye doğrudan katılın."
               : "Kendi bakım/atölye alanınız için teknisyen hesabı oluşturun; kayıt sonrası doğrudan Teknisyen İş Kuyruğu açılır."}
           </p>
         </div>

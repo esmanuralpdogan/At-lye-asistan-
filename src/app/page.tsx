@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Palette, Wrench } from "lucide-react";
+import { KeyRound, Palette, ShieldCheck, Wrench } from "lucide-react";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader } from "@/components/ui/card";
@@ -39,18 +39,41 @@ export default function HomePage() {
               Yapay Zekâ Destekli Bakım ve Arıza Takip Platformu
             </h1>
             <CardDescription className="text-base leading-7">
-              Küçük ve orta ölçekli atölyeler için hızlı arıza bildirimi, bakım geçmişi ve duruş
-              takibi. Devam etmek için giriş yapın veya işletmeniz için yeni bir hesap oluşturun.
+              Küçük ve orta ölçekli atölyeler için QR kodlu hızlı arıza bildirimi, bakım geçmişi ve
+              duruş takibi. Devam etmek için giriş yapın veya işletme ya da teknisyen hesabı
+              oluşturun.
             </CardDescription>
           </CardHeader>
 
-          <CardContent className="flex flex-col gap-3 sm:flex-row">
-            <Button asChild size="lg" className="flex-1">
+          <CardContent className="space-y-3">
+            <Button asChild size="lg" className="w-full">
               <Link href="/giris">Giriş Yap</Link>
             </Button>
-            <Button asChild size="lg" variant="outline" className="flex-1">
-              <Link href="/kayit">İşletme Hesabı Oluştur</Link>
-            </Button>
+
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              <Button asChild size="lg" variant="outline" className="w-full">
+                <Link href="/kayit?rol=teknisyen">
+                  <Wrench aria-hidden="true" className="size-4" />
+                  <span>Teknisyen Hesabı Oluştur</span>
+                </Link>
+              </Button>
+              <Button asChild size="lg" variant="outline" className="w-full">
+                <Link href="/kayit">
+                  <ShieldCheck aria-hidden="true" className="size-4" />
+                  <span>İşletme Hesabı Oluştur</span>
+                </Link>
+              </Button>
+            </div>
+
+            <div className="pt-1 text-center">
+              <Link
+                href="/kayit?rol=teknisyen&mod=davet"
+                className="inline-flex min-h-11 items-center justify-center gap-1.5 text-sm font-medium text-foreground-muted transition-colors hover:text-primary hover:underline"
+              >
+                <KeyRound aria-hidden="true" className="size-4 shrink-0" />
+                <span>Davet bağlantınız mı var? Mevcut atölyeye katılın</span>
+              </Link>
+            </div>
           </CardContent>
 
           {showDesignSystemLink ? (

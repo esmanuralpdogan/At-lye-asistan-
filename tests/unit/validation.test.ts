@@ -19,6 +19,7 @@ import {
   loginSchema,
   registerSchema,
   resetPasswordSchema,
+  resolveRegisterQueryState,
   sanitizeRedirectPath,
 } from "@/lib/validation/auth";
 import {
@@ -138,6 +139,29 @@ describe("Kimlik doğrulama Zod şemaları ve açık yönlendirme (Open Redirect
       "cagdas-imalat-ogutme-sti"
     );
     expect(createOrganizationSlug("!!!")).toBe("atolye");
+  });
+
+  it("kayıt sayfası rol ve davet sorgu parametrelerini doğru çözümler", () => {
+    expect(resolveRegisterQueryState({})).toEqual({
+      initialTab: "ADMIN",
+      initialTechMode: "NEW_ACCOUNT",
+    });
+    expect(resolveRegisterQueryState({ rol: "teknisyen" })).toEqual({
+      initialTab: "TECHNICIAN",
+      initialTechMode: "NEW_ACCOUNT",
+    });
+    expect(resolveRegisterQueryState({ rol: "teknisyen", mod: "davet" })).toEqual({
+      initialTab: "TECHNICIAN",
+      initialTechMode: "INVITE_JOIN",
+    });
+    expect(resolveRegisterQueryState({ mod: "DAVET" })).toEqual({
+      initialTab: "TECHNICIAN",
+      initialTechMode: "INVITE_JOIN",
+    });
+    expect(resolveRegisterQueryState({ rol: "gecersiz" })).toEqual({
+      initialTab: "ADMIN",
+      initialTechMode: "NEW_ACCOUNT",
+    });
   });
 });
 

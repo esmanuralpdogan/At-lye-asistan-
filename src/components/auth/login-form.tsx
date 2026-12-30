@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useActionState, useState } from "react";
-import { ShieldCheck, UserRound, Wrench } from "lucide-react";
+import { KeyRound, ShieldCheck, UserPlus, UserRound, Wrench } from "lucide-react";
 import { FormAlert } from "@/components/auth/form-alert";
 import { PasswordField } from "@/components/auth/password-field";
 import { type AuthActionState, loginAction } from "@/server/actions/auth";
@@ -18,6 +18,11 @@ const ROLE_PORTAL_META: Record<
     placeholder: string;
     hint: string;
     submitLabel: string;
+    signupPrompt: string;
+    primarySignupLabel: string;
+    primarySignupHref: string;
+    secondarySignupLabel?: string;
+    secondarySignupHref?: string;
   }
 > = {
   OPERATOR: {
@@ -25,18 +30,29 @@ const ROLE_PORTAL_META: Record<
     placeholder: "operator@isletme.com",
     hint: "Makine QR kodunu okutarak veya panelden hızlı arıza bildirimi oluşturun ve durumunu takip edin.",
     submitLabel: "Giriş Yap",
+    signupPrompt: "Yöneticinizden davet bağlantınız mı var?",
+    primarySignupLabel: "Davetle Katıl",
+    primarySignupHref: "/kayit?rol=teknisyen&mod=davet",
   },
   TECHNICIAN: {
     label: "Teknisyen",
     placeholder: "teknisyen@isletme.com",
     hint: "Giriş yaptığınızda doğrudan Teknisyen İş Kuyruğu açılır: operatörlerin yeni arızalarını ve size atanan işleri anında görüp çözün.",
     submitLabel: "Giriş Yap",
+    signupPrompt: "Henüz teknisyen hesabınız yok mu?",
+    primarySignupLabel: "Teknisyen Hesabı Oluştur",
+    primarySignupHref: "/kayit?rol=teknisyen",
+    secondarySignupLabel: "Davetle Katıl",
+    secondarySignupHref: "/kayit?rol=teknisyen&mod=davet",
   },
   ADMIN: {
     label: "Yönetici",
     placeholder: "yonetici@isletme.com",
     hint: "Arızaları teknisyenlere atayın, makine envanteri/QR etiketleri, ekip rolleri ve maliyet raporlarını yönetin.",
     submitLabel: "Giriş Yap",
+    signupPrompt: "Atölyeniz için yeni kayıt mı açacaksınız?",
+    primarySignupLabel: "İşletme Hesabı Oluştur",
+    primarySignupHref: "/kayit",
   },
 };
 
@@ -91,9 +107,28 @@ export function LoginForm({ nextPath, resetSuccess }: LoginFormProps) {
             );
           })}
         </div>
-        <p className="rounded-lg border border-border bg-surface-muted/50 px-3 py-2 text-xs leading-5 text-foreground-muted">
-          {activeMeta.hint}
-        </p>
+        <div className="space-y-2 rounded-lg border border-border bg-surface-muted/50 px-3 py-2.5 text-xs leading-5 text-foreground-muted">
+          <p>{activeMeta.hint}</p>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border/70 pt-2">
+            <span className="font-medium text-foreground">{activeMeta.signupPrompt}</span>
+            <Link
+              href={activeMeta.primarySignupHref}
+              className="inline-flex min-h-11 items-center gap-1 font-semibold text-primary hover:underline"
+            >
+              <UserPlus aria-hidden="true" className="size-3.5 shrink-0" />
+              <span>{activeMeta.primarySignupLabel}</span>
+            </Link>
+            {activeMeta.secondarySignupHref && activeMeta.secondarySignupLabel ? (
+              <Link
+                href={activeMeta.secondarySignupHref}
+                className="inline-flex min-h-11 items-center gap-1 font-semibold text-foreground hover:text-primary hover:underline"
+              >
+                <KeyRound aria-hidden="true" className="size-3.5 shrink-0" />
+                <span>{activeMeta.secondarySignupLabel}</span>
+              </Link>
+            ) : null}
+          </div>
+        </div>
       </div>
 
       {resetSuccess && state.status === "idle" ? (

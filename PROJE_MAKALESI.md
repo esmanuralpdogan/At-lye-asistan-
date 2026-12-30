@@ -82,7 +82,7 @@ Yapay zekâ yalnızca öneri sunar, son kararı teknisyen verir. Bu yaklaşım h
 - **Ön yüz:** Next.js, TypeScript, Tailwind CSS, shadcn/ui
 - **Veritabanı:** PostgreSQL, Prisma ORM
 - **Yapay zekâ:** Claude API
-- **Yayın:** Nginx, Let's Encrypt (SSL), alan adı yönlendirmesi
+- **Yayın:** Vercel (`fra1` Frankfurt) ve Neon PostgreSQL (otomatik HTTPS/SSL); ayrıca VPS kurulumu için Nginx + Let's Encrypt (Certbot) şablonları
 
 Kesin sürüm numaraları yol haritasında (faz dosyalarında) belirtilmiştir.
 

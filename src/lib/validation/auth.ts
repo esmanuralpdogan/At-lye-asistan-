@@ -21,6 +21,39 @@ export const registrationAccountTypeSchema = z.enum(["ADMIN", "TECHNICIAN"], {
   error: "Geçerli bir hesap türü seçin.",
 });
 
+export type RegisterTab = "ADMIN" | "TECHNICIAN";
+export type TechnicianRegisterMode = "NEW_ACCOUNT" | "INVITE_JOIN";
+
+export function resolveRegisterQueryState(params: {
+  rol?: string;
+  mod?: string;
+}): {
+  initialTab: RegisterTab;
+  initialTechMode: TechnicianRegisterMode;
+} {
+  const normalizedRole = params.rol?.trim().toLowerCase();
+  const normalizedMode = params.mod?.trim().toLowerCase();
+
+  if (normalizedMode === "davet") {
+    return {
+      initialTab: "TECHNICIAN",
+      initialTechMode: "INVITE_JOIN",
+    };
+  }
+
+  if (normalizedRole === "teknisyen") {
+    return {
+      initialTab: "TECHNICIAN",
+      initialTechMode: "NEW_ACCOUNT",
+    };
+  }
+
+  return {
+    initialTab: "ADMIN",
+    initialTechMode: "NEW_ACCOUNT",
+  };
+}
+
 export const registerSchema = z
   .object({
     accountType: registrationAccountTypeSchema.optional().default("ADMIN"),

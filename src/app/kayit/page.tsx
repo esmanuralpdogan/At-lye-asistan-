@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { UserRole } from "@/generated/prisma/enums";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { RegisterForm } from "@/components/auth/register-form";
+import { resolveRegisterQueryState } from "@/lib/validation/auth";
 import { getServerSession } from "@/server/session";
 
 export const metadata: Metadata = {
@@ -14,7 +15,7 @@ export const metadata: Metadata = {
 };
 
 type RegisterPageProps = {
-  searchParams: Promise<{ rol?: string }>;
+  searchParams: Promise<{ rol?: string; mod?: string }>;
 };
 
 async function RegisterContent({ searchParams }: RegisterPageProps) {
@@ -24,9 +25,9 @@ async function RegisterContent({ searchParams }: RegisterPageProps) {
   }
 
   const params = await searchParams;
-  const initialTab = params.rol === "teknisyen" ? "TECHNICIAN" : "ADMIN";
+  const { initialTab, initialTechMode } = resolveRegisterQueryState(params);
 
-  return <RegisterForm initialTab={initialTab} />;
+  return <RegisterForm initialTab={initialTab} initialTechMode={initialTechMode} />;
 }
 
 export default function RegisterPage({ searchParams }: RegisterPageProps) {
@@ -37,7 +38,10 @@ export default function RegisterPage({ searchParams }: RegisterPageProps) {
       footer={
         <p>
           Zaten hesabınız var mı?{" "}
-          <Link href="/giris" className="font-semibold text-primary hover:underline">
+          <Link
+            href="/giris"
+            className="inline-flex min-h-11 items-center font-semibold text-primary hover:underline"
+          >
             Giriş yapın
           </Link>
         </p>

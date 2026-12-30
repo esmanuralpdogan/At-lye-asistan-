@@ -15,7 +15,7 @@ Yapay Zekâ Operatörlüğü Programı
 | Öğrenci Numarası / Program | 26019921002 / Yapay Zekâ Operatörlüğü |
 | Dersin Adı ve Kodu | Güncel Yapay Zekâ Uygulamaları |
 | Danışman Öğretim Elemanı | Öğr. Gör. Celal DEMİR |
-| Teslim Tarihi | Teslim tarihini buraya yaz |
+| Teslim Tarihi | 30 Aralık 2026 |
 
 ## Proje Hakkında
 
